@@ -1,0 +1,1 @@
+This text will follow along with the [Obojobo Training Issue](https://github.com/ucfopen/Obojobo/issues/89), which touches briefly on a multitude of Obojobo's mechanics.
