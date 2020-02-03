@@ -8,7 +8,9 @@ It might not hurt to also run `yarn:test` prior to doing anything just to establ
 
 # So You Want a Button in the Module Viewer's Left-Hand Navigation Area
 
-Like the issue supposes, you want to add a button to the left-hand nav area of the module viewer that turns the nav red to indicate some kind of 'red alert' status. Why? Dunno. Who cares? Need it. There are instructions specifying what to put where, but let's pretend they don't exist. Assume only baseline knowledge: React for the frontend, NodeJS + Express for the backend, PostgreSQL for the database, Jest for unit testing (both ends).
+Like the issue supposes, you want to add a button to the left-hand nav area of the module viewer that turns the nav red to indicate some kind of 'red alert' status, and we also want to log when it's turned on and when it's turned off - so we need to be able to write a log to the database and persist the 'red alert' status across page loads.
+
+There are instructions specifying what to put where, but let's pretend they don't exist. Assume only baseline knowledge: React for the frontend, NodeJS + Express for the backend, PostgreSQL for the database, Jest for unit testing (both ends).
 
 The first problem to solve is finding the code that generates the nav area. Obojobo source code (not counting necessary configuration or descriptive code contained in the root directory) is all contained in the `packages` directory. It is further divided up according to the purpose of the code - `app` for application code, `obonode` for OboNode definitions (read more at [the Obojobo docs](https://ucfopen.github.io/Obojobo-Docs/releases/v6.0.1/developers/), mostly things that go into the editor), and `util` for utility functions.
 
@@ -28,4 +30,24 @@ Now we're in `packages/app/obojobo-document-engine/src/scripts/viewer`, where th
 
 `ViewerApp` is exported from `components/viewer-app.js`. Looking at the imports in that, we can see a `Nav`, `NavStore`, and `NavUtil`. All three seem like they'll be important, but `Nav` is probably where the button itself will go.
 
-`components/nav.js` is where the component code is - this is where the actual clickable button needs to be implemented.
+`components/nav.js` is where the component code is - this is where the actual clickable button needs to be implemented. Throw a `<Button>RED ALERT</Button>` anywhere in there, zip boom pow new button on the page.
+
+STEP ONE COMPLETE.
+
+We want the nav area to turn red to indicate whether it's currently in 'red alert' mode - first we need to add a class.
+
+Classes for components are stored right next to the components, so adjacent to `nav.js` there should be a `nav.scss`. Per the style guidelines, a style to indicate the 'red alert' state would be `is-red-alert`. Per the `stylelint` rules, colors have to be stored in variables. Ultimately, we'll probably end up with something like:
+```
+...
+.viewer--components--nav {
+...
+	$color-nav-bg-red-alert: #ff0000;
+...
+	&.is-red-alert {
+		background-color: $color-nav-bg-red-alert;
+	}
+...
+```
+
+
+
