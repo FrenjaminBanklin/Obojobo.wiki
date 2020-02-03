@@ -39,15 +39,23 @@ We want the nav area to turn red to indicate whether it's currently in 'red aler
 Classes for components are stored right next to the components, so adjacent to `nav.js` there should be a `nav.scss`. Per the style guidelines, a style to indicate the 'red alert' state would be `is-red-alert`. Per the `stylelint` rules, colors have to be stored in variables. Ultimately, we'll probably end up with something like:
 ```
 ...
+
 .viewer--components--nav {
+
 ...
+
 	$color-nav-bg-red-alert: #ff0000;
+
 ...
+
 	&.is-red-alert {
 		background-color: $color-nav-bg-red-alert;
 	}
+
 ...
 ```
+
+And in the component code, `className` is a variable that contains all of the classes that should be applied to the component per render - so we'll need to add the `is-red-alert` class to that list.
 
 
 
