@@ -1,1 +1,31 @@
 This text will follow along with the [Obojobo Training Issue](https://github.com/ucfopen/Obojobo/issues/89), which touches briefly on a multitude of Obojobo's mechanics.
+
+# Start the Dev Environment
+
+Follow the instructions on the [Obojobo GitHub Repository's Main Page](https://github.com/ucfopen/Obojobo) to get the Obojobo dev environment running and log in - there's a lot of stuff that goes on in those few steps that I'll have to try remembering to come back and expand on later. Do the branch checkout etc. as well (following the guidelines in the [Obojobo Contributing Wiki page](https://github.com/ucfopen/Obojobo/wiki/Contributing)) then start following the instructions. Follow also the [Obojobo Style Guidelines](https://github.com/ucfopen/Obojobo/wiki/Developer-Code-Style-Guide).
+
+It might not hurt to also run `yarn:test` prior to doing anything just to establish that if anything breaks it's absolutely your fault.
+
+# So You Want a Button in the Module Viewer's Left-Hand Navigation Area
+
+Like the issue supposes, you want to add a button to the left-hand nav area of the module viewer that turns the nav red to indicate some kind of 'red alert' status. Why? Dunno. Who cares? Need it. There are instructions specifying what to put where, but let's pretend they don't exist. Assume only baseline knowledge: React for the frontend, NodeJS + Express for the backend, PostgreSQL for the database, Jest for unit testing (both ends).
+
+The first problem to solve is finding the code that generates the nav area. Obojobo source code (not counting necessary configuration or descriptive code contained in the root directory) is all contained in the `packages` directory. It is further divided up according to the purpose of the code - `app` for application code, `obonode` for OboNode definitions (read more at [the Obojobo docs](https://ucfopen.github.io/Obojobo-Docs/releases/v6.0.1/developers/), mostly things that go into the editor), and `util` for utility functions.
+
+We want to add a button to the nav area, so we need to find the code for the component - it's not one of the nodes available in the editor so it probably won't be with the rest of the OboNode code in `obonode`, and nothing in `util` is being used in the source code, so it's going to be somewhere in `app`. That doesn't narrow it down a whole lot, though.
+
+`app` has six further divisions in it, as follows:
+* `obojobo-document-engine`: Contains code pertaining to the rest of the frontend that isn't covered in the other app directories? Seems like a lot of miscellany.
+* `obojobo-document-json-parser` Contains code pertaining to translating JSON objects into the Obojobo document engine.
+* `obojobo-document-xml-parser`: Contains code pertaining to translating XML objects into the Obojobo document engine.
+* `obojobo-express`: Contains code pertaining to the vast majority of the Obojobo backend - API endpoints, database migrations and abstraction models, views, etc.
+* `obojobo-module-selector`: Contains code pertaining to learning module lookup and selection.
+* `obojobo-repository`: Contains code pertaining to the Obojobo learning module repository, including front end components, backend routes and API endpoints, and database migrations and abstraction models.
+
+Given the basic understanding of what's in all of those, probably the navigation area is somewhere in `obojobo-document-engine`. There's an `index.js` file here that exports two main things: the 'viewer' and the 'editor'. We're looking for the nav area in the viewer, so look further in the `src/scripts/viewer` folder to find the component that renders the nav area.
+
+Now we're in `packages/app/obojobo-document-engine/src/scripts/viewer`, where there are numerous files and subdirectories. The `index.js` here will give a rough idea of what's going on - but since we're looking for the component rendering the navigation area, look at the 'components' part of the export of this file. It's got four things in it: `ViewerApp`, `Logo`, `Header`, and `OboComponent`. It's probably in one of those. Looking at each of the files being required to generate those, eventually it's pretty plain that the only one that makes sense is `ViewerApp`.
+
+`ViewerApp` is exported from `components/viewer-app.js`. Looking at the imports in that, we can see a `Nav`, `NavStore`, and `NavUtil`. All three seem like they'll be important, but `Nav` is probably where the button itself will go.
+
+`components/nav.js` is where the component code is - this is where the actual clickable button needs to be implemented.
