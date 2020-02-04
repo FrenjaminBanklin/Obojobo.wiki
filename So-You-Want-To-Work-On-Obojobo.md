@@ -247,6 +247,45 @@ Now events are being logged and we have a database to persist the red alert stat
 
 It so happens that there's already some code that handles events from the viewer - `packages/app/obojobo-express/viewer_events.js`.
 
+We'll have to add a new listener for the `client:nav:setRedAlert` event. It'll look like:
+```
+oboEvents.on('client:nav:setRedAlert', event => {
+	const userId = event.userId
+	const draftId = event.draftId
+	const isRedAlertEnabled = event.payload.to
+	return db
+		.none(
+			`
+				INSERT INTO red_alert_status
+				(user_id, draft_id, is_enabled)
+				VALUES($[userId], $[draftId], $[isRedAlertEnabled])
+				ON CONFLICT (user_id, draft_id) DO UPDATE
+				SET is_enabled = $[isRedAlertEnabled]
+				WHERE red_alert_status.user_id = $[userId] AND
+				red_alert_status.draft_id = $[draftId]
+			`,
+			{
+				userId,
+				draftId,
+				isRedAlertEnabled
+			}
+		)
+		.catch(error => {
+			logger.error('DB UNEXPECTED on red_alert_status.set', error, error.toString())
+		})
+})
+```
+This will be using a couple of things that are not currently available in this file, but we just have to require them at the top:
+```
+const db = oboRequire('db')
+...
+const logger = oboRequire('logger')
+```
+Now when we click the button in the frontend, we should either be seeing a row added to the `red_alert_status` table, or modified to match whatever the current status of the red alert mode is in the frontend. The last thing to do is make sure that when the page reloads, it gets the current red alert status from the backend.
+
+
+
+
 EVENTUALLY...
 STEP FIVE COMPLETE.
 
