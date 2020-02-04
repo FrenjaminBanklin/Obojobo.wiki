@@ -34,7 +34,7 @@ Now we're in `packages/app/obojobo-document-engine/src/scripts/viewer`, where th
 
 STEP ONE COMPLETE.
 
-We want the nav area to turn red to indicate whether it's currently in 'red alert' mode. Per the code guidelines, every class indicating some kind of state must also have a class indicating the opposite of that state - so our `is-red-alert` class will need a counterpart `is-not-red-alert` class. Luckily the `isOrNot` utility method will do this for us, so don't worry too much about it.
+We want the nav area to turn red to indicate whether it's currently in 'red alert' mode. Per the code guidelines, every class indicating some kind of state must also have a class indicating the opposite of that state - so our `is-red-alert` class will need a counterpart `is-not-red-alert` class. Luckily the `isOrNot` utility method will do this for us, so don't worry too much about it. All of the classes being applied to a component need to be in a single string that's passed to the rendered element's `className` property.
 
 Classes for components are stored right next to the components, so adjacent to `nav.js` there should be a `nav.scss`. Per the style guidelines, a style to indicate the 'red alert' state would be `is-red-alert`. Per the `stylelint` rules, colors have to be stored in variables. Ultimately, we'll probably end up with something like:
 ```
@@ -46,7 +46,7 @@ Classes for components are stored right next to the components, so adjacent to `
 	&.is-red-alert {
 		background-color: $color-nav-bg-red-alert;
 	}
-}
+...
 ```
 
 We don't need any rules for `is-not-red-alert` because there won't be any visual change to indicate it.
@@ -63,7 +63,35 @@ To catch up a bit, recall that we saw `NavStore.onChange` being fed a callback t
 
 Likewise, `NavStore.getState` isn't really a method on `NavStore`, but on `Common/Flux/Store` - it just returns the store's `state`.
 
-All of that exploration was to figure out where `Nav`'s `navState` prop was coming from and to figure out how to add another state property to track the nav's 'red alert' status. In `NavStore.init`, we'll need to add a property to keep track of whether the red alert status is enabled or not.
+All of that exploration was to figure out where `Nav`'s `navState` prop was coming from and to figure out how to add another state property to track the nav's 'red alert' status. In `NavStore.init`, we'll need to add a property to keep track of whether the red alert status is enabled or not. Presumably we'll be initializing this new property with the rest of the draft/visit data, too. But set it to `false` by default just in case whatever's initializing the store doesn't have the red alert status.
+```
+class NavStore extends Store {
+...
+	init(draftId, model, startingId, startingPath, visitId, viewState = {}, isRedAlertEnabled = false) {
+		this.state = {
+			items: {},
+			redAlert: isRedAlertEnabled
+...
+```
+Now that we have a state property that we can read in the `Nav` component, we can go back to the component and assign a class based on it.
+
+```
+export default class Nav extends React.Component {
+...
+	render() {
+...
+		const className =
+			'viewer--components--nav' +
+...
+			isOrNot(navState.redAlert, 'red-alert')
+...
+```
+Just keep in mind that this is a string, so don't leave any hanging plus signs.
+
+
+
+
+
 
 
 
