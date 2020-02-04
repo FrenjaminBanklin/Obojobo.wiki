@@ -34,7 +34,7 @@ Now we're in `packages/app/obojobo-document-engine/src/scripts/viewer`, where th
 
 STEP ONE COMPLETE.
 
-We want the nav area to turn red to indicate whether it's currently in 'red alert' mode - first we need to add a class.
+We want the nav area to turn red to indicate whether it's currently in 'red alert' mode. Per the code guidelines, every class indicating some kind of state must also have a class indicating the opposite of that state - so our `is-red-alert` class will need a counterpart `is-not-red-alert` class. Luckily the `isOrNot` utility method will do this for us, so don't worry too much about it.
 
 Classes for components are stored right next to the components, so adjacent to `nav.js` there should be a `nav.scss`. Per the style guidelines, a style to indicate the 'red alert' state would be `is-red-alert`. Per the `stylelint` rules, colors have to be stored in variables. Ultimately, we'll probably end up with something like:
 ```
@@ -49,11 +49,24 @@ Classes for components are stored right next to the components, so adjacent to `
 }
 ```
 
-In the component's `render` method, all of the classes that should be applied to the component are stored in a constant named `className` - so we'll need to add the `is-red-alert` class to that list somehow. It looks like all of the other variable classes are coming out of the `navState` prop being passed into the component, so this should probably come from there as well. Inside the `render` method for the `ViewerApp` component (the parent component, which we found earlier), we can see that `Nav` is passed the `navState` prop, which itself is `ViewerApp`'s `state.navState`, which is being initialized in `ViewerApp`'s `constructor` method (we can also see that it's being reset any time `onNavStoreChange` is called, but that'll come up later). It's being given a value in `componentDidMount` after a few asynchronous calls.
+We don't need any rules for `is-not-red-alert` because there won't be any visual change to indicate it.
+
+In the component's `render` method, all of the classes that should be applied to the component are stored in a constant named `className` - so we'll need to add the `is-red-alert` class to that list somehow. It looks like all of the other variable classes are coming out of the `navState` prop being passed into the component, so this should probably come from there as well. Inside the `render` method for the `ViewerApp` component (the parent component, which we found earlier), we can see that `Nav` is passed the `navState` prop, which itself is `ViewerApp`'s `state.navState`, which is being initialized in `ViewerApp`'s `constructor` method (we can also see that it's being reset any time `onNavStoreChange` is called, and `onNavStoreChange` is being passed as a callback to `NavStore.onChange`, but we'll have to get to that later). It's being given a value in `componentDidMount` after a few asynchronous calls.
 
 First thing that's happening is a call to `APIUtil.requestStart`. `APIUtil` is defined in `obojobo-document-engine/src/scripts/viewer/util/api-util.js`, and handles communication between the document viewer and the backend. The specifics of its `requestStart` method aren't really important right now, since all we care about is adding a button to the nav bar that toggles 'Red Alert' mode. But for posterity, it makes a call to 'api/visits/start' - the code that runs at that point can be found in `obojobo-express/routes/api/visits.js`. What's important is that it provides an object corresponding to this visit to this draft of this document.
 
-Anyway, some stuff happens after the visit object is received. The next method in the promise chain that runs is `APIUtil.getDraft` - again, not really super important what happens there yet, but it provides an object corresponding to the document draft with the provided ID. After that succeeds, `NavStore.init` is run.
+Anyway, some stuff happens after the visit object is received. The next method in the promise chain that runs is `APIUtil.getDraft` - again, not really super important what happens there yet, but it provides an object corresponding to the document draft with the provided ID. After that succeeds, `NavStore.init` is run - a bit further down in the code, `ViewerApp`'s `state.navState` is set to the result of `NavStore.getState`, so it's probably time to look at `NavStore`.
+
+`NavStore` can be found at `obojobo-document-engine/src/scripts/viewer/stores/nav-store.js`. `NavStore` is a Flux store. There's [a lot going on with Flux](https://www.cabotsolutions.com/2017/01/detailed-study-flux-react-js-application-architecture), but for now it's easiest to think of it as a way of managing the state of a thing according to events that occur that are relevant to that thing, and potentially making the state of that thing available to components without cluttering those components too much with logic for handling that thing's state.
+
+To catch up a bit, recall that we saw `NavStore.onChange` being fed a callback that alters `ViewerApp.state.navState`. `NavStore` doesn't have its own `onChange` method, but the class it extends (`Common/Flux/Store`) does. We can see that in `obojobo-document-engine/src/scripts/common/flux/store.js`. `onChange` basically just assigns the given callback to run whenever `Dispatcher` receives a change event, which is likely going to be fired by the adjacent `triggerChange` method.
+
+Likewise, `NavStore.getState` isn't really a method on `NavStore`, but on `Common/Flux/Store` - it just returns the store's `state`.
+
+All of that exploration was to figure out where `Nav`'s `navState` prop was coming from and to figure out how to add another state property to track the nav's 'red alert' status. In `NavStore.init`, we'll need to add a property to keep track of whether the red alert status is enabled or not.
+
+
+
 
 
 
