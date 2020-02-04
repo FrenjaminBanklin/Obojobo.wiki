@@ -8,7 +8,7 @@ It might not hurt to also run `yarn:test` prior to doing anything just to establ
 
 # So You Want a Button in the Module Viewer's Left-Hand Navigation Area
 
-Like the issue supposes, you want to add a button to the left-hand nav area of the module viewer that turns the nav red to indicate some kind of 'red alert' status, and we also want to log when it's turned on and when it's turned off - so we need to be able to write a log to the database and persist the 'red alert' status across page loads.
+Like the issue supposes, you want to add a button to the left-hand nav area of the module viewer that turns the nav red to indicate some kind of 'red alert' status, and we also want to log when it's turned on and when it's turned off - so we need to be able to write a log to the database and persist the 'red alert' status across page loads. We also need to make sure unit test coverage doesn't fall below 100%.
 
 There are instructions specifying what to put where, but let's pretend they don't exist. Assume only baseline knowledge: React and Flux for the frontend, NodeJS + Express for the backend, PostgreSQL for the database, Jest for unit testing (both ends). Every action generates an event and every event is logged forever in the database for analytical purposes.
 
@@ -155,4 +155,100 @@ Now clicking the button we added will toggle the background between red and whit
 
 STEP TWO COMPLETE.
 
+So we've added a button to the navigation area and clicking it toggles red alert mode on and off, but we're not logging these toggle events and we're not persisting red alert mode between page loads. In order to do both, we need to send a message to the backend whenever the button is clicked.
+
+`NavStore` is where we're updating the state locally, and if we look around the class we can see it using `APIUtil` to communicate with the backend as well. Just modify the dispatch event handler that we wrote earlier. Every event needs a draft ID, a visit ID, an event version (per event/action?), and an action for the backend to hitch onto. Payloads for events are optional, but since this event is meant to change something it'll need a payload. Indicate that we're switching the red alert status from true to false or vice versa:
+```
+'nav:setRedAlert': payload => {
+	APIUtil.postEvent({
+		draftId: this.state.draftId,
+		action: 'nav:setRedAlert',
+		eventVersion: '1.0.0',
+		visitId: this.state.visitId,
+		payload: {
+			from: this.state.redAlert,
+			to: payload.value.redAlert
+		}
+	})
+	this.state.redAlert = payload.value.redAlert
+	this.triggerChange()
+}
+```
+
+Looking at `APIUtil.postEvent` we can see that it's posting to '/api/events'. Long story short, that's writing rows to the 'events' table in the DB - use a PostgreSQL client to look at your local database and watch the 'events' table to make sure those events are being recorded. The actual code running that API endpoint can be seen at `packages/app/obojobo-express/routes/api/events.js`.
+
+STEP THREE COMPLETE.
+
+Before we can do anything else, we need a place in the database to store the red alert status of a draft for a given person. While typically this would be attached to something that exists already (maybe `view_state`?), for demonstration purposes we'll just make a whole new table. We'd need a migration regardless. Luckily, `obojobo-express` has a command-line helper tool that assists with the creation of migrations. In an unoccupied terminal tab, cd into `projects/app/obojobo-express` and run `yarn db:createmigration create-red-alert-status`. The output of this will indicate where the newly created migration file was placed - open it up. Previous migrations can be examined for ideas of how to write this one, but it'll look like:
+```
+'use strict'
+
+let dbm
+let type
+let seed
+
+/**
+  * We receive the dbmigrate dependency from dbmigrate initially.
+  * This enables us to not have to rely on NODE_PATH.
+  */
+exports.setup = function(options, seedLink) {
+  dbm = options.dbmigrate
+  type = dbm.dataType
+  seed = seedLink
+}
+
+exports.up = function(db) {
+	return db
+		.createTable('red_alert_status', {
+			id: {
+				type: 'UUID',
+				primaryKey: true,
+				defaultValue: new String('uuid_generate_v4()')
+      },
+      created_at: {
+				type: 'timestamp WITH TIME ZONE',
+				notNull: true,
+				defaultValue: new String('now()')
+			},
+			user_id: { type: 'bigint', notNull: true },
+      draft_id: { type: 'UUID', notNull: true },
+      is_enabled: { type: 'boolean', notNull: true }
+    })
+
+		.then(result => {
+			return db.addIndex('red_alert_status', 'ras_user_id_index', ['user_id'])
+		})
+		.then(result => {
+			return db.addIndex('red_alert_status', 'ras_draft_id_index', ['draft_id'])
+		})
+		.then(() =>
+			db.addIndex(
+				'red_alert_status',
+				'user_draft_unique',
+				['user_id', 'draft_id'],
+				true
+			)
+		)
+}
+
+exports.down = function(db) {
+	return db.dropTable('red_alert_status')
+}
+
+exports._meta = {
+  'version': 1
+}
+```
+This'll create a table named 'red_alert_status' with columns 'id', 'created_at', 'user_id', 'draft_id', and 'is_enabled' with indices on the 'user_id' and 'draft_id' columns and a requirement that no two rows have the same 'user_id' and 'draft_id'. Make sure the database docker machine is running and then run `yarn db:migrateup` from the `obojobo-express` folder. Assuming nothing went wrong, now we'll have a table to persist our red alert states in.
+
+STEP FOUR COMPLETE.
+
+Now events are being logged and we have a database to persist the red alert status between page loads - all we have to do is rig up the back and front ends to save and load the red alert status correctly. If we look at `packages/app/obojobo-express/routes/api/events.js` we can see what code runs when saving an event to the database - we can also see that after an event is successfully recorded, `oboEvents.emit` runs. There's a bit of middleware running on the Obojobo Express backend that's a bit wacky between this file and `oboEvents`, but for the sake of simplicity treat it kind of the same way as the dispatcher in the frontend code - any time an event is stored to the database, a corresponding `client:` event is emitted - if a listener for the `client:` event is defined elsewhere (also using `oboEvents`), it'll pick up that event and do something else with it.
+
+It so happens that there's already some code that handles events from the viewer - `packages/app/obojobo-express/viewer_events.js`.
+
+EVENTUALLY...
+STEP FIVE COMPLETE.
+
+We've added a button to the left-hand navigation area of the document viewer that, when clicked, will toggle a 'red alert' mode on and off, the status of which will persist between page loads and log an event each time it's toggled. The last thing to do is visit the unit tests, test the new code, and make sure coverage is still at 100% everywhere.
 
