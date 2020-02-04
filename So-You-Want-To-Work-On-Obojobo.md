@@ -88,18 +88,5 @@ export default class Nav extends React.Component {
 ```
 Just keep in mind that this is a string, so don't leave any hanging plus signs.
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+So now we have a button on the page, `NavStore` has a state property to keep track of red alert status, and (presumably) classes are being applied correctly based on the value of it - now we need to rig up the button to tell the store to change the red alert status. We can see elsewhere in `Nav` that there are numerous methods in `NavUtil` that interpret the state from `NavStore` and make changes to it, so `NavUtil` is probably the most prudent place for a method that changes the value of `NavStore.state.redAlert`.
 
