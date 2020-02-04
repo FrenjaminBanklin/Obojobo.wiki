@@ -73,20 +73,80 @@ class NavStore extends Store {
 			redAlert: isRedAlertEnabled
 ...
 ```
-Now that we have a state property that we can read in the `Nav` component, we can go back to the component and assign a class based on it.
+Now that we have a state property that we can read in the `Nav` component, we can go back to the component and assign a class based on it. But first, it's a good idea to add a method to `NavUtil` that can tell us what the red alert status is. At the moment it's pretty simple - it's a boolean on the `NavStore` state, not super complicated - but the idea is to extract any potential future logic for determining 'is red alert on; yes or no' out of the controller, so this method would save the trouble in the future.
+
+```
+const NavUtil = {
+...
+	isRedAlertEnabled(state) {
+		return state.redAlert
+	}
+...
+```
+
+Then we just have to pass `navState` into that method and assign its return to a value for use.
 
 ```
 export default class Nav extends React.Component {
 ...
 	render() {
 ...
+		const isRedAlertEnabled = NavUtil.isRedAlertEnabled(navState)
 		const className =
 			'viewer--components--nav' +
 ...
-			isOrNot(navState.redAlert, 'red-alert')
+			isOrNot(isRedAlertEnabled, 'red-alert')
 ...
 ```
 Just keep in mind that this is a string, so don't leave any hanging plus signs.
 
 So now we have a button on the page, `NavStore` has a state property to keep track of red alert status, and (presumably) classes are being applied correctly based on the value of it - now we need to rig up the button to tell the store to change the red alert status. We can see elsewhere in `Nav` that there are numerous methods in `NavUtil` that interpret the state from `NavStore` and make changes to it, so `NavUtil` is probably the most prudent place for a method that changes the value of `NavStore.state.redAlert`.
 
+Call it `setRedAlert` per code guidelines, and have it take in a boolean value we want the red alert status to be. To change the state we'll need to trigger an event in the dispatcher and pass a value to it, like:
+```
+const NavUtil = {
+...
+	setRedAlert(redAlert) {
+		return Dispatcher.trigger('nav:setRedAlert', {
+			value: {
+				redAlert
+			}
+		})
+	}
+...
+```
+We also need to add an `onClick` listener to the button we made in the `Nav` component to actually run this code. Since we have to pass an argument to the new method, we'll need a method that calls the new `NavUtil` method which is itself triggered by clicking the button.
+
+In the interest of not defining a whole new function every time the nav element is re-rendered, attach a method to the class that we can use instead. Per code guidelines, it should probably be called `onRedAlertClick`. In order to make it usable, you'll have to bind it to the class in the constructor, like so:
+```
+	constructor(props) {
+		super(props)
+...
+		this.onClickRedAlert = this.onClickRedAlert.bind(this)
+	}
+```
+And then define it elsewhere like:
+```
+	onClickRedAlert() {
+		const isRedAlertEnabled = NavUtil.isRedAlertEnabled(this.props.navState)
+		NavUtil.setRedAlert(!isRedAlertEnabled)
+	}
+```
+
+Then add the `onClick` handler to the button:
+```
+<Button onClick={this.onClickRedAlert}>
+```
+
+This won't do anything unless there's a corresponding event for the dispatcher to listen for, though. In `NavStore`, look for the part of the code where all the dispatcher's events are defined, and add a new one for the `nav:setRedAlert` event we're planning on using.
+```
+class NavStore extends Store {
+...
+		Dispatcher.on(
+			{
+				'nav:setRedAlert': payload => {
+					this.state.redAlert = payload.value.redAlert
+					return this.triggerChange()
+				},
+...
+```
