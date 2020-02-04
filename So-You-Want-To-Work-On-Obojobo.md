@@ -150,3 +150,9 @@ class NavStore extends Store {
 				},
 ...
 ```
+
+Now clicking the button we added will toggle the background between red and white. Woo.
+
+STEP TWO COMPLETE.
+
+
