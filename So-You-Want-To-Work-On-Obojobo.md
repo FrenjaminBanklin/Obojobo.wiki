@@ -10,7 +10,7 @@ It might not hurt to also run `yarn:test` prior to doing anything just to establ
 
 Like the issue supposes, you want to add a button to the left-hand nav area of the module viewer that turns the nav red to indicate some kind of 'red alert' status, and we also want to log when it's turned on and when it's turned off - so we need to be able to write a log to the database and persist the 'red alert' status across page loads.
 
-There are instructions specifying what to put where, but let's pretend they don't exist. Assume only baseline knowledge: React for the frontend, NodeJS + Express for the backend, PostgreSQL for the database, Jest for unit testing (both ends).
+There are instructions specifying what to put where, but let's pretend they don't exist. Assume only baseline knowledge: React and Flux for the frontend, NodeJS + Express for the backend, PostgreSQL for the database, Jest for unit testing (both ends). Every action generates an event and every event is logged forever in the database for analytical purposes.
 
 The first problem to solve is finding the code that generates the nav area. Obojobo source code (not counting necessary configuration or descriptive code contained in the root directory) is all contained in the `packages` directory. It is further divided up according to the purpose of the code - `app` for application code, `obonode` for OboNode definitions (read more at [the Obojobo docs](https://ucfopen.github.io/Obojobo-Docs/releases/v6.0.1/developers/), mostly things that go into the editor), and `util` for utility functions.
 
@@ -41,21 +41,24 @@ Classes for components are stored right next to the components, so adjacent to `
 ...
 
 .viewer--components--nav {
-
-...
-
 	$color-nav-bg-red-alert: #ff0000;
-
 ...
-
 	&.is-red-alert {
 		background-color: $color-nav-bg-red-alert;
 	}
-
-...
+}
 ```
 
-And in the component code, `className` is a variable that contains all of the classes that should be applied to the component per render - so we'll need to add the `is-red-alert` class to that list.
+In the component's `render` method, all of the classes that should be applied to the component are stored in a constant named `className` - so we'll need to add the `is-red-alert` class to that list somehow. It looks like all of the other variable classes are coming out of the `navState` prop being passed into the component, so this should probably come from there as well. Inside the `render` method for the `ViewerApp` component (the parent component, which we found earlier), we can see that `Nav` is passed the `navState` prop, which itself is `ViewerApp`'s `state.navState`, which is being initialized in `ViewerApp`'s `constructor` method (we can also see that it's being reset any time `onNavStoreChange` is called, but that'll come up later). It's being given a value in `componentDidMount` after a few asynchronous calls.
+
+First thing that's happening is a call to `APIUtil.requestStart`. `APIUtil` is defined in `obojobo-document-engine/src/scripts/viewer/util/api-util.js`, and handles communication between the document viewer and the backend. The specifics of its `requestStart` method aren't really important right now, since all we care about is adding a button to the nav bar that toggles 'Red Alert' mode. But for posterity, it makes a call to 'api/visits/start' - the code that runs at that point can be found in `obojobo-express/routes/api/visits.js`. What's important is that it provides an object corresponding to this visit to this draft of this document.
+
+Anyway, some stuff happens after the visit object is received. The next method in the promise chain that runs is `APIUtil.getDraft` - again, not really super important what happens there yet, but it provides an object corresponding to the document draft with the provided ID. After that succeeds, `NavStore.init` is run.
+
+
+
+
+
 
 
 
