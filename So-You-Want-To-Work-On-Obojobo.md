@@ -283,7 +283,9 @@ const logger = oboRequire('logger')
 ```
 Now when we click the button in the frontend, we should either be seeing a row added to the `red_alert_status` table, or modified to match whatever the current status of the red alert mode is in the frontend. The last thing to do is make sure that when the page reloads, it gets the current red alert status from the backend.
 
+A while back, we saw that `NavStore` is having its `state` initialized inside the `componentDidMount` method of the `ViewerApp` component in `obojobo-document-engine`. Go back to `packages/app/obojobo-document-engine/src/scripts/viewer/components/viewer-app.js` and go back to the part of the code where `NavStore.init` is being called. Whatever's being fed into this function (`draftModel`) needs to contain something that we can use to tell `NavStore` whether red alert status has been set on this draft by this user.
 
+TODO: THIS LAST THING.
 
 
 EVENTUALLY...
