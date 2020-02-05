@@ -179,7 +179,7 @@ Looking at `APIUtil.postEvent` we can see that it's posting to '/api/events'. Lo
 
 STEP THREE COMPLETE.
 
-Before we can do anything else, we need a place in the database to store the red alert status of a draft for a given person. While typically this would be attached to something that exists already (maybe `view_state`?), for demonstration purposes we'll just make a whole new table. We'd need a migration regardless. Luckily, `obojobo-express` has a command-line helper tool that assists with the creation of migrations. In an unoccupied terminal tab, cd into `projects/app/obojobo-express` and run `yarn db:createmigration create-red-alert-status`. The output of this will indicate where the newly created migration file was placed - open it up. Previous migrations can be examined for ideas of how to write this one, but it'll look like:
+Before we can do anything else, we need a place in the database to store the red alert status of a draft for a given person. While typically this would be attached to something that exists already (probably `view_state`), for demonstration purposes we'll just make a whole new table. We'd need a migration regardless. Luckily, `obojobo-express` has a command-line helper tool that assists with the creation of migrations. In an unoccupied terminal tab, cd into `projects/app/obojobo-express` and run `yarn db:createmigration create-red-alert-status`. The output of this will indicate where the newly created migration file was placed - open it up. Previous migrations can be examined for ideas of how to write this one, but it'll look like:
 ```
 'use strict'
 
@@ -283,13 +283,85 @@ const logger = oboRequire('logger')
 ```
 Now when we click the button in the frontend, we should either be seeing a row added to the `red_alert_status` table, or modified to match whatever the current status of the red alert mode is in the frontend. The last thing to do is make sure that when the page reloads, it gets the current red alert status from the backend.
 
-A while back, we saw that `NavStore` is having its `state` initialized inside the `componentDidMount` method of the `ViewerApp` component in `obojobo-document-engine`. Go back to `packages/app/obojobo-document-engine/src/scripts/viewer/components/viewer-app.js` and go back to the part of the code where `NavStore.init` is being called. Whatever's being fed into this function (`draftModel`) needs to contain something that we can use to tell `NavStore` whether red alert status has been set on this draft by this user.
+A while back, we saw that `NavStore` is having its `state` initialized inside the `componentDidMount` method of the `ViewerApp` component in `obojobo-document-engine`. Go back to `packages/app/obojobo-document-engine/src/scripts/viewer/components/viewer-app.js` and look in `componentDidMount` to see the chain of API calls that grab all of the data necessary for the document viewer. Two steps occur before `NavStore` is fed data - one call to `requestStart` and one call to `getDraft`. `APIUtil.requestStart` is making a call to the `/api/visits/start` endpoint and providing the draft ID - that's as good a place as any to look up the red alert status of the provided draft for the current user and pass it back to the front end.
 
-TODO: THIS LAST THING.
+The API code running at that endpoint is in `packages/app/obojobo-express/routes/api/visits.js`. There are a few ways we could approach adding the red alert status to what's passed back to the front end, but the easiest thing would probably be to track it in a new variable and just add a new promise to the beginning of the chain that queries the database.
+
+```
+router
+	.route('/start')
+	.post([requireCurrentUser, requireCurrentDocument, requireVisitId, checkValidationRules])
+	.post((req, res) => {
+		let isRedAlertEnabled
+...
+		return req
+			.getCurrentVisitFromRequest()
+			.catch(() => {
+				throw 'Unable to start visit, visitId is no longer valid'
+			})
+			.then(() => db
+				.one(
+					`
+						SELECT is_enabled
+						FROM red_alert_status
+						WHERE
+							user_id = $[userId]
+							AND draft_id = $[draftId]
+					`,
+					{
+						userId,
+						draftId,
+					}
+				)
+			)
+			.then(result => {
+				isRedAlertEnabled = result.is_enabled
+			})
+```
+
+This file wasn't previously performing any queries so we'll also have to require the `db` class at the top of the file.
+```
+const db = oboRequire('db')
+```
+
+Then we just have to remember to add it to the payload being sent back.
+```
+				res.success({
+					isRedAlertEnabled,
+...
+```
+
+That should take care of the backend. Now we need to go back to the frontend and make sure we track the new data we're getting from `APIUtil.requestStart`.
+```
+	componentDidMount() {
+...
+		let isRedAlertEnabled
+...
+		APIUtil.requestStart(this.props.visitId, this.props.draftId)
+			.then(visit => {
+...
+				isRedAlertEnabled = visit.value.isRedAlertEnabled
+...
+```
+And then pass it into `NavStore.init`
+```
+				NavStore.init(
+					OboModel.getRoot().get('draftId'),
+					model,
+					model.modelState.start,
+					window.location.pathname,
+					visitIdFromApi,
+					viewState,
+					isRedAlertEnabled
+				)
+```
+
+And now we have a button on the left-hand document viewer that toggles red alert status for that draft for the current user, logs an event every time it's toggled, and persists the status of the toggle between page loads. Woo.
 
 
-EVENTUALLY...
 STEP FIVE COMPLETE.
 
 We've added a button to the left-hand navigation area of the document viewer that, when clicked, will toggle a 'red alert' mode on and off, the status of which will persist between page loads and log an event each time it's toggled. The last thing to do is visit the unit tests, test the new code, and make sure coverage is still at 100% everywhere.
+
+
 
