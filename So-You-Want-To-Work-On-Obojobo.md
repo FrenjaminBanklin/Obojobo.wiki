@@ -285,14 +285,14 @@ Now when we click the button in the frontend, we should either be seeing a row a
 
 A while back, we saw that `NavStore` is having its `state` initialized inside the `componentDidMount` method of the `ViewerApp` component in `obojobo-document-engine`. Go back to `packages/app/obojobo-document-engine/src/scripts/viewer/components/viewer-app.js` and look in `componentDidMount` to see the chain of API calls that grab all of the data necessary for the document viewer. Two steps occur before `NavStore` is fed data - one call to `requestStart` and one call to `getDraft`. `APIUtil.requestStart` is making a call to the `/api/visits/start` endpoint and providing the draft ID - that's as good a place as any to look up the red alert status of the provided draft for the current user and pass it back to the front end.
 
-The API code running at that endpoint is in `packages/app/obojobo-express/routes/api/visits.js`. There are a few ways we could approach adding the red alert status to what's passed back to the front end, but the easiest thing would probably be to track it in a new variable and just add a new promise to the beginning of the chain that queries the database.
+The API code running at that endpoint is in `packages/app/obojobo-express/routes/api/visits.js`. There are a few ways we could approach adding the red alert status to what's passed back to the front end, but the easiest thing would probably be to track it in a new variable and just add a new promise to the beginning of the chain that queries the database. We can't be sure that there will be a record in the database for this draft/user combo, so default the new variable to false and make sure we only try to set it if we actually get a result from the database.
 
 ```
 router
 	.route('/start')
 	.post([requireCurrentUser, requireCurrentDocument, requireVisitId, checkValidationRules])
 	.post((req, res) => {
-		let isRedAlertEnabled
+		let isRedAlertEnabled = false
 ...
 		return req
 			.getCurrentVisitFromRequest()
@@ -315,7 +315,7 @@ router
 				)
 			)
 			.then(result => {
-				isRedAlertEnabled = result.is_enabled
+				if (result) isRedAlertEnabled = result.is_enabled
 			})
 ```
 
@@ -364,7 +364,7 @@ We've added a button to the left-hand navigation area of the document viewer tha
 
 Running `yarn test --watchAll` in the root directory for the project will run all of the unit tests and watch files for changes so we can work on the broken tests until they're no longer broken. While it's still in watch mode, we can press the Enter/Return key to manually re-run the tests - but it should automatically run the relevant tests again any time we update one of the test files.
 
-Tests for any of the five app packages are usually located in the `__tests__` directory for that package, and subdirectory structures will typically be mirrored within `__tests__`. Based on our changes, it looks like 4 test suites and 36 individual tests are now failing, along with 4 snapshot checks. From the top, we can see the following:
+Tests for any of the five app packages are usually located in the `__tests__` directory for that package, and subdirectory structures will typically be mirrored within `__tests__`. Based on our changes, it looks like 4 test suites and 29 individual tests are now failing, along with 5 snapshot checks. From the top, we can see the following:
 ```
  FAIL  packages/app/obojobo-express/__tests__/viewer_events.test.js
 ```
@@ -375,4 +375,7 @@ At least we have a place to start. Load up that file. The failure message will f
 		expect(oboEvents.on).toBeCalledWith('client:nav:setRedAlert', expect.any(Function))
 		expect(oboEvents.on).toHaveBeenCalledTimes(3)
 ```
-That's one less failing test.
+After changing and saving the test file, it'll run the failing tests again - and we'll end up with one less failing test.
+
+The next one is in `packages/app/obojobo-express/__tests__/routes/api/visits.test.js`: `/start in preview works and doesnt care about matching draft_content_ids`, on line 270.
+
