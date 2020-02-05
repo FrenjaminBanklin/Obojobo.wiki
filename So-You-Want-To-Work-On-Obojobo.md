@@ -358,10 +358,21 @@ And then pass it into `NavStore.init`
 
 And now we have a button on the left-hand document viewer that toggles red alert status for that draft for the current user, logs an event every time it's toggled, and persists the status of the toggle between page loads. Woo.
 
-
 STEP FIVE COMPLETE.
 
 We've added a button to the left-hand navigation area of the document viewer that, when clicked, will toggle a 'red alert' mode on and off, the status of which will persist between page loads and log an event each time it's toggled. The last thing to do is visit the unit tests, test the new code, and make sure coverage is still at 100% everywhere.
 
+Running `yarn test --watchAll` in the root directory for the project will run all of the unit tests and watch files for changes so we can work on the broken tests until they're no longer broken. While it's still in watch mode, we can press the Enter/Return key to manually re-run the tests - but it should automatically run the relevant tests again any time we update one of the test files.
 
-
+Tests for any of the five app packages are usually located in the `__tests__` directory for that package, and subdirectory structures will typically be mirrored within `__tests__`. Based on our changes, it looks like 4 test suites and 36 individual tests are now failing, along with 4 snapshot checks. From the top, we can see the following:
+```
+ FAIL  packages/app/obojobo-express/__tests__/viewer_events.test.js
+```
+At least we have a place to start. Load up that file. The failure message will further specify which line the test fails on. In this case, it's failing on line 37 - where it expects `oboEvents.on` to have been called twice, it's now being called three times. If we look at `packages/app/obojobo-express/viewer_events.js` we can see why - we added the `client:nav:setRedAlert` event. So our first addition to the tests here is to make sure `oboEvents.on` was called to set up the new event, and to change how many times we expect it to be called.
+```
+	test('registers expected events', () => {
+...
+		expect(oboEvents.on).toBeCalledWith('client:nav:setRedAlert', expect.any(Function))
+		expect(oboEvents.on).toHaveBeenCalledTimes(3)
+```
+That's one less failing test.
