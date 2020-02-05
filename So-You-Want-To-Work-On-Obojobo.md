@@ -377,5 +377,7 @@ At least we have a place to start. Load up that file. The failure message will f
 ```
 After changing and saving the test file, it'll run the failing tests again - and we'll end up with one less failing test.
 
-The next one is in `packages/app/obojobo-express/__tests__/routes/api/visits.test.js`: `/start in preview works and doesnt care about matching draft_content_ids`, on line 270.
+The next one is in `packages/app/obojobo-express/__tests__/routes/api/visits.test.js`: `/start in preview works and doesnt care about matching draft_content_ids`, on line 270, where a snapshot check is failing. We can press the 'i' key to run the tests in interactive snapshot update mode - rather than blanket-updating every snapshot, it'll run the tests with failing snapshots and give us the option to update the snapshots one at a time.
+
+Do that, and we'll come to the first snapshot failure. It's failing because the snapshot is missing the new `isRedAlertEnabled` property that we added. Seems pretty logical to just update this snapshot to match the new object by pressing the 'u' key. Do that, and it'll move on to the next test with a snapshot failure.
 
