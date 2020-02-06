@@ -403,9 +403,12 @@ jest.mock('../../../src/scripts/viewer/util/nav-util', () => ({
 	getNavTarget: jest.fn(),
 	close: jest.fn(),
 	open: jest.fn(),
-	isRedAlertEnabled: jest.fn()
+	isRedAlertEnabled: jest.fn(),
+	setRedAlert: jest.fn()
 }))
 ```
+We also added `setRedAlert` to save us having to go back and add it separately later, when we're writing tests to check the new code.
+
 Save the file and the tests will run automatically, this time with fewer failures. Except it looks like there are new snapshot failures that need to be worked out. Follow the same procedure as before - press the 'i' key to start addressing them one at a time.
 
 Luckily all of the mismatches we're about to see are pretty straightforward. Two new things have been added to the `Nav` component - the `nav` element itself has one of two new classes, `is-red-alert` or `is-not-red-alert`, and there's a whole new `Button` component attached to it. The description of the snapshot differences match our expectations, so proceed through each mismatch and update them individually then return to watch mode afterwards.
@@ -431,6 +434,66 @@ STEP SIX COMPLETE.
 
 The last thing to do is adjust the tests to cover everything we added.
 
+We can generate coverage documentation by running `yarn test --coverage --coverageReporters=lcov --watchAll`. Once this finishes the first time, a coverage document will be available at `obojoboRootDirectory/coverage/lcov-report/index.html`. This'll make it easy to see which files are being covered and by how much.
 
+May as well go from top to bottom. The first place where coverage isn't at 100% is `app/obojobo-document-engine/src/scripts/viewer/components`. Click that link and it'll give us more details on the files contained in that folder. Here we can see that only `nav.js` isn't 100% covered. Click that link and it'll show us that the `onClickRedAlert` method is not being run at all. Keep in mind also that we need to test other things that are technically already covered - we need to make sure the `is-red-alert` class is applied correctly, for instance.
 
+Since that one's more forgettable, let's handle it before it gets away from us forever. The test covering the `Nav` component can be found at `packages/app/obojobo-document-engine/__test__/Viewer/components/nav.test.js`. Recall from earlier that we saw a few places where the component was rendered and compared based on certain inputs. That's an appropriate location to make sure the red alert classes are being applied, like this:
+```
+	test('renders red alert classes appropriately (redAlert=true)', () => {
+		const redAlert = true
+		NavUtil.getOrderedList.mockReturnValueOnce(navItems)
+		NavUtil.isRedAlertEnabled.mockReturnValueOnce(redAlert)
+		const props = {
+			navState: {
+				redAlert
+			}
+		}
+		const component = renderer.create(<Nav {...props} />)
+		const tree = component.toJSON()
+		expect(tree.props.className).toEqual(expect.stringContaining('is-red-alert'))
+		expect(tree).toMatchSnapshot()
+	})
 
+	test('renders red alert classes appropriately (redAlert=false)', () => {
+		const redAlert = false
+		NavUtil.getOrderedList.mockReturnValueOnce(navItems)
+		NavUtil.isRedAlertEnabled.mockReturnValueOnce(redAlert)
+		const props = {
+			navState: {
+				redAlert
+			}
+		}
+		const component = renderer.create(<Nav {...props} />)
+		const tree = component.toJSON()
+		expect(tree.props.className).toEqual(expect.stringContaining('is-not-red-alert'))
+		expect(tree).toMatchSnapshot()
+	})
+```
+
+With that out of the way, now we need to add a test to make sure the new `onClickRedAlert` function we wrote is behaving properly. Luckily it's as easy as making sure the correct `NavUtil` methods are being called with the correct arguments:
+```
+	test('onClickRedAlert calls NavUtil.isRedAlertEnabled and NavUtil.setRedAlert', () => {
+		const redAlert = true
+		NavUtil.getOrderedList.mockReturnValueOnce(navItems)
+		NavUtil.isRedAlertEnabled.mockReturnValueOnce(redAlert)
+		const props = {
+			navState: {
+				redAlert
+			}
+		}
+		const component = mount(<Nav {...props} />)
+		component.instance().selfRef = {
+			current: {
+				contains: () => false
+			}
+		}
+		component.instance().onClickRedAlert()
+		expect(NavUtil.isRedAlertEnabled).toHaveBeenCalled()
+		expect(NavUtil.setRedAlert).toHaveBeenCalledWith(redAlert)
+	})
+```
+
+NOTE: It doesn't look like the coverage documents are being updated after adding new tests that should be increasing coverage, but killing the watch process and starting over does the trick.
+
+With that done, coverage for the `Nav` element is back up to 100% and our tests are making sure our new classes are applied
