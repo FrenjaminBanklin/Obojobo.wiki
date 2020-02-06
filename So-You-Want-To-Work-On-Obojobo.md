@@ -362,22 +362,75 @@ STEP FIVE COMPLETE.
 
 We've added a button to the left-hand navigation area of the document viewer that, when clicked, will toggle a 'red alert' mode on and off, the status of which will persist between page loads and log an event each time it's toggled. The last thing to do is visit the unit tests, test the new code, and make sure coverage is still at 100% everywhere.
 
-Running `yarn test --watchAll` in the root directory for the project will run all of the unit tests and watch files for changes so we can work on the broken tests until they're no longer broken. While it's still in watch mode, we can press the Enter/Return key to manually re-run the tests - but it should automatically run the relevant tests again any time we update one of the test files.
+Running `yarn test --watchAll` in the root directory for the project will run all of the unit tests and watch files for changes so we can work on the broken tests until they're no longer broken. While it's still in watch mode, we can press the Enter/Return key to manually re-run the tests - but it should automatically run the relevant tests again any time we update one of the test files. Also Obojobo is a pretty big project with a whole lot of tests, so expect it to take a while to run them all.
 
-Tests for any of the five app packages are usually located in the `__tests__` directory for that package, and subdirectory structures will typically be mirrored within `__tests__`. Based on our changes, it looks like 4 test suites and 29 individual tests are now failing, along with 5 snapshot checks. From the top, we can see the following:
+Tests for any of the five app packages are usually located in the `__tests__` directory for that package, and subdirectory structures will typically be mirrored within `__tests__`. Based on our changes, it looks like 4 test suites and 29 individual tests are now failing, along with 5 snapshot checks. From the top, we can see some complaints coming from the React test renderer - ignore those, focus on the first test failure:
+```
+ FAIL  packages/app/obojobo-express/__tests__/routes/api/visits.test.js
+```
+A little further down, and we can see the specific test that's failing in that file:
+```
+`/start in preview works and doesnt care about matching draft_content_ids`
+```
+And under that, it'll show us where specifically in the file that test is and why it's failing: Line 270, because a snapshot doesn't match what we're getting out of the code. We may as well make any necessary snapshot updates first, just to get them out of the way before we start adjusting tests.
+
+We can press the 'i' key to run the tests in interactive snapshot update mode - rather than updating every snapshot automatically, it'll run the tests with snapshot failures and give us the option to address each snapshot mismatch one at a time.
+
+Do that, and we'll come to the first snapshot failure. It's failing because the snapshot is missing the new `isRedAlertEnabled` property that we added - doesn't seem like it would be unsafe to update this snapshot with that one change. Update this snapshot to match the new object by pressing the 'u' key. Do that, and it'll move on to the next test with a snapshot failure.
+
+The next snapshot failure is in `packages/app/obojobo-document-engine/__tests__/Viewer/stores/nav-store.test.js`: `Regisers events w/ dispatcher`, line 47. This one is failing because the snapshot is missing the new event listener we added to the NavStore dispatcher. Update that and move on.
+
+The next snapshot failure is in that same file: `init builds state with basic options`. This one's failing because the object coming out of the `NavStore.getState` snapshot doesn't have a value corresponding to the `redAlert` property that we added to `NavStore.init`. Update that one to move onto the next.
+
+Still in the same file, next failure: `init builds state locked state`. Same problem as the last state mismatch, update it and move on.
+
+The last snapshot failure is still in that file: `init builds state open state`. Looks like it's the same as the last two, as well. Update it and we'll be informed that we've reviewed and updated all 5 snapshot errors. Press the 'Enter' or 'Return' key here to go back to regular watch mode, with no more snapshot failures.
+
+Keep in mind where all of those failing tests were - the tests were set up to make sure the results of `NavStore.init` being run with various inputs matched expectations, using snapshots to simplify the comparisons. When all the test failures have been addressed we'll have to write new tests for our changes, and one of the things 
+
+For now, we'll be seeing some more test failures. The next one from the top:
+```
+ FAIL  packages/app/obojobo-document-engine/__tests__/Viewer/components/nav.test.js
+```
+There are numerous tests failing here, but a quick glance suggests that they're all failing for the same reason. The test runner will show us line 203 in the `Nav` component, where we're checking `NavUtil.isRedAlertEnabled`. The runner is complaining that there's no such function, even though we definitely added it. The actual problem is that `NavUtil` is being mocked on line 50 of the test file, and the mock doesn't include a `isRedAlertEnabled` function. To start, add one to the mock:
+```
+// NavUtil
+jest.mock('../../../src/scripts/viewer/util/nav-util', () => ({
+	canNavigate: jest.fn(),
+	gotoPath: jest.fn(),
+	toggle: jest.fn(),
+	getOrderedList: jest.fn(),
+	getNavTarget: jest.fn(),
+	close: jest.fn(),
+	open: jest.fn(),
+	isRedAlertEnabled: jest.fn()
+}))
+```
+Save the file and the tests will run automatically, this time with fewer failures. Except it looks like there are new snapshot failures that need to be worked out. Follow the same procedure as before - press the 'i' key to start addressing them one at a time.
+
+Luckily all of the mismatches we're about to see are pretty straightforward. Two new things have been added to the `Nav` component - the `nav` element itself has one of two new classes, `is-red-alert` or `is-not-red-alert`, and there's a whole new `Button` component attached to it. The description of the snapshot differences match our expectations, so proceed through each mismatch and update them individually then return to watch mode afterwards.
+
+NOTE: I encountered some weird issues where it complained about snapshots not matching, but when going through the interactive update process it wouldn't identify any mismatches to correct. I had to correct the snapshots by hand before it would let me move on.
+
+It looks like there are no more failures - but that's a lie. Press the 'a' key to run all tests again, after which we'll have one more test failure to deal with.
+
 ```
  FAIL  packages/app/obojobo-express/__tests__/viewer_events.test.js
 ```
-At least we have a place to start. Load up that file. The failure message will further specify which line the test fails on. In this case, it's failing on line 37 - where it expects `oboEvents.on` to have been called twice, it's now being called three times. If we look at `packages/app/obojobo-express/viewer_events.js` we can see why - we added the `client:nav:setRedAlert` event. So our first addition to the tests here is to make sure `oboEvents.on` was called to set up the new event, and to change how many times we expect it to be called.
+In this case, it's failing on line 37 - where it expects `oboEvents.on` to have been called twice, it's now being called three times. If we look at `packages/app/obojobo-express/viewer_events.js` we can see why - we added the `client:nav:setRedAlert` event. So our first addition to the tests here is to make sure `oboEvents.on` was called to set up the new event, and to change how many times we expect it to be called.
 ```
 	test('registers expected events', () => {
 ...
 		expect(oboEvents.on).toBeCalledWith('client:nav:setRedAlert', expect.any(Function))
 		expect(oboEvents.on).toHaveBeenCalledTimes(3)
 ```
-After changing and saving the test file, it'll run the failing tests again - and we'll end up with one less failing test.
 
-The next one is in `packages/app/obojobo-express/__tests__/routes/api/visits.test.js`: `/start in preview works and doesnt care about matching draft_content_ids`, on line 270, where a snapshot check is failing. We can press the 'i' key to run the tests in interactive snapshot update mode - rather than blanket-updating every snapshot, it'll run the tests with failing snapshots and give us the option to update the snapshots one at a time.
+After that last fix, there won't be any more unit test failures.
 
-Do that, and we'll come to the first snapshot failure. It's failing because the snapshot is missing the new `isRedAlertEnabled` property that we added. Seems pretty logical to just update this snapshot to match the new object by pressing the 'u' key. Do that, and it'll move on to the next test with a snapshot failure.
+STEP SIX COMPLETE.
+
+The last thing to do is adjust the tests to cover everything we added.
+
+
+
 
