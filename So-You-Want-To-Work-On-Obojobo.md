@@ -497,3 +497,10 @@ With that out of the way, now we need to add a test to make sure the new `onClic
 NOTE: It doesn't look like the coverage documents are being updated after adding new tests that should be increasing coverage, but killing the watch process and starting over does the trick.
 
 With that done, coverage for the `Nav` element is back up to 100% and our tests are making sure our new classes are applied
+
+The next thing down the list that's not fully covered any more is `app/obojobo-document-engine/src/scripts/viewer/stores`, specifically `nav-store.js`. Predictably, the new dispatcher event `nav:setRedAlert` is not being tested yet.
+
+
+
+
+
