@@ -546,7 +546,7 @@ The next item in the list below 100% is `app/obojobo-document-engine/src/scripts
 	})
 ```
 
-The next thing is `app/obojobo-express`:`viewer_events.js`, where we now need to test the new `client:nav:setRedAlert` event listener.
+The next thing is `app/obojobo-express`:`viewer_events.js`, where we now need to test the new `client:nav:setRedAlert` event listener. Look up `packages/app/obojobo-express/__tests__/viewer_events.test.js`
 
 Before we actually write the new test, we're going to have to both require and mock `db` and `logger` since our new event is going to be talking to one or the other, and we need to test both possibilities. We'll also want to make sure `db.none` (the db function we call when inserting our new red alert record) and `logger.error` (the logger function we call if something goes wrong inserting our new red alert record) mocks are reset before each test runs.
 
@@ -566,6 +566,144 @@ describe('viewer events', () => {
 ...
 ```
 
-Now to write two tests - one to make sure the DB insert is being fed the correct inputs, and one to make sure the logger is being given the right values for an error if the DB insert fails.
+Now to write two tests - one to make sure the DB insert is being fed the correct inputs:
+```
+	test('client:nav:setRedAlert (insert success)', () => {
+		expect.hasAssertions()
 
-SO DO THOSE
+		db.none.mockResolvedValue(null)
+
+		ve = oboRequire('viewer_events')
+		const [eventName, callback] = oboEvents.on.mock.calls[2]
+		expect(eventName).toBe('client:nav:setRedAlert')
+		expect(callback).toHaveLength(1)
+
+		return callback(mockRedAlertEvent).then(() => {
+			expect(db.none).toHaveBeenCalledTimes(1)
+			expect(logger.error).toHaveBeenCalledTimes(0)
+			expect(db.none).toBeCalledWith(
+				expect.stringContaining('INSERT INTO red_alert_status'),
+				expect.objectContaining({
+					userId: mockRedAlertEvent.userId,
+					draftId: mockRedAlertEvent.draftId,
+					isRedAlertEnabled: true
+				})
+			)
+		})
+	})
+```
+...and one to make sure the logger is being given the right values for an error if the DB insert fails:
+```
+	test('client:nav:setRedAlert (insert error)', () => {
+		expect.hasAssertions()
+
+		const message = 'error message'
+
+		db.none.mockRejectedValue(message)
+
+		ve = oboRequire('viewer_events')
+		const [eventName, callback] = oboEvents.on.mock.calls[2]
+		expect(eventName).toBe('client:nav:setRedAlert')
+		expect(callback).toHaveLength(1)
+
+		return callback(mockRedAlertEvent).then(() => {
+			expect(db.none).toHaveBeenCalledTimes(1)
+			expect(logger.error).toHaveBeenCalledTimes(1)
+			expect(db.none).toBeCalledWith(
+				expect.stringContaining('INSERT INTO red_alert_status'),
+				expect.objectContaining({
+					userId: mockRedAlertEvent.userId,
+					draftId: mockRedAlertEvent.draftId,
+					isRedAlertEnabled: true
+				})
+			)
+			expect(logger.error).toBeCalledWith('DB UNEXPECTED on red_alert_status.set', message, message)
+		})
+	})
+```
+
+All that's left is to test the new code that gets the current red alert status of a draft for a user when a visit starts. That'll be in `packages/app/obojobo-express/__tests__/api/visits.test.js` For completeness we'll need two tests here, too. One to make sure the default red alert status is sent back to the front end when the database query doesn't return any results:
+```
+	test('/start uses default red alert status of current user/draft when DB does not return one', () => {
+		expect.hasAssertions()
+		const originalVisitSession = {}
+		mockSession.visitSessions = originalVisitSession
+
+		mockCurrentUser = { id: 99 }
+		// resolve ltiLaunch lookup
+		const launch = {
+			reqVars: {
+				lis_outcome_service_url: 'obojobo.com'
+			}
+		}
+		ltiUtil.retrieveLtiLaunch.mockResolvedValueOnce(launch)
+
+		//this solves coverage but is not satisfying
+		db.one.mockResolvedValue(null)
+
+		// resolve viewerState.get
+		viewerState.get.mockResolvedValueOnce('view state')
+		mockCurrentDocument = {
+			draftId: validUUID(),
+			yell: jest.fn().mockResolvedValueOnce({ document: 'mock-document' }),
+			contentId: validUUID()
+		}
+		return request(app)
+			.post('/api/start')
+			.send({ visitId: validUUID() })
+			.then(response => {
+				expect(response.statusCode).toBe(200)
+				expect(response.body.value).toHaveProperty('isRedAlertEnabled', false)
+			})
+	})
+```
+...and one to make sure that if the database returns a value, that one is sent to the front end:
+```
+test('/start gets red alert status of current user/draft from DB', () => {
+		const isRedAlertEnabled = true
+		expect.hasAssertions()
+		const originalVisitSession = {}
+		mockSession.visitSessions = originalVisitSession
+
+		mockCurrentUser = { id: 99 }
+		// resolve ltiLaunch lookup
+		const launch = {
+			reqVars: {
+				lis_outcome_service_url: 'obojobo.com'
+			}
+		}
+		ltiUtil.retrieveLtiLaunch.mockResolvedValueOnce(launch)
+
+		//this solves coverage but is not satisfying
+		db.one.mockResolvedValue({is_enabled: isRedAlertEnabled})
+
+		// resolve viewerState.get
+		viewerState.get.mockResolvedValueOnce('view state')
+		mockCurrentDocument = {
+			draftId: validUUID(),
+			yell: jest.fn().mockResolvedValueOnce({ document: 'mock-document' }),
+			contentId: validUUID()
+		}
+		return request(app)
+			.post('/api/start')
+			.send({ visitId: validUUID() })
+			.then(response => {
+				expect(db.one).toBeCalledTimes(1)
+				expect(db.one).toBeCalledWith(
+					expect.stringContaining('SELECT is_enabled FROM red_alert_status'),
+					expect.objectContaining({
+						userId: mockCurrentUser.id,
+						draftId: mockCurrentDocument.draftId
+					})
+				)
+				expect(response.statusCode).toBe(200)
+				expect(response.body.value).toHaveProperty('isRedAlertEnabled', isRedAlertEnabled)
+			})
+	})
+```
+
+If you haven't already, run all the unit tests with coverage again - we should now be back up to 100%, with all of our new code being tested and covered.
+
+With that all done, go through the usual git add/commit process to run Obojobo's pre-commit hooks - which will check all of the modified files to make sure they match the style guidelines and also run all the tests to make sure they pass and meet coverage requirements.
+
+If all of those work/pass, congratulations. You're done.
