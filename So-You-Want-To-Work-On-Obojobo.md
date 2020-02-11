@@ -12,16 +12,16 @@ Like the issue supposes, you want to add a button to the left-hand nav area of t
 
 There are instructions specifying what to put where, but let's pretend they don't exist. Assume only baseline knowledge: React and Flux for the frontend, NodeJS + Express for the backend, PostgreSQL for the database, Jest for unit testing (both ends). Every action generates an event and every event is logged forever in the database for analytical purposes.
 
-The first problem to solve is finding the code that generates the nav area. Obojobo source code (not counting necessary configuration or descriptive code contained in the root directory) is all contained in the `packages` directory. It is further divided up according to the purpose of the code - `app` for application code, `obonode` for OboNode definitions (read more at [the Obojobo docs](https://ucfopen.github.io/Obojobo-Docs/releases/v6.0.1/developers/), mostly things that go into the editor), and `util` for utility functions.
+The first problem to solve is finding the code that generates the nav area. Obojobo source code (not counting necessary configuration or descriptive code contained in the root directory) is all contained in the `packages` directory. It is further divided up according to the purpose of the code - `app` for application code, `obonode` for OboNode definitions, where the code lives that is used to render each available content type in both the document editor and the document viewer or, sometimes, to handle server-side interactions (read more at [the Obojobo docs](https://ucfopen.github.io/Obojobo-Docs/releases/v6.0.1/developers/)), and `util` for utility functions.
 
 We want to add a button to the nav area, so we need to find the code for the component - it's not one of the nodes available in the editor so it probably won't be with the rest of the OboNode code in `obonode`, and nothing in `util` is being used in the source code, so it's going to be somewhere in `app`. That doesn't narrow it down a whole lot, though.
 
 `app` has six further divisions in it, as follows:
-* `obojobo-document-engine`: Contains code pertaining to the rest of the frontend that isn't covered in the other app directories? Seems like a lot of miscellany.
+* `obojobo-document-engine`: Contains code pertaining to the viewer and editor applications.
 * `obojobo-document-json-parser` Contains code pertaining to translating JSON objects into the Obojobo document engine.
 * `obojobo-document-xml-parser`: Contains code pertaining to translating XML objects into the Obojobo document engine.
 * `obojobo-express`: Contains code pertaining to the vast majority of the Obojobo backend - API endpoints, database migrations and abstraction models, views, etc.
-* `obojobo-module-selector`: Contains code pertaining to learning module lookup and selection.
+* `obojobo-module-selector`: Contains code pertaining to LTI learning module lookup and selection interface.
 * `obojobo-repository`: Contains code pertaining to the Obojobo learning module repository, including front end components, backend routes and API endpoints, and database migrations and abstraction models.
 
 Given the basic understanding of what's in all of those, probably the navigation area is somewhere in `obojobo-document-engine`. There's an `index.js` file here that exports two main things: the 'viewer' and the 'editor'. We're looking for the nav area in the viewer, so look further in the `src/scripts/viewer` folder to find the component that renders the nav area.
@@ -37,7 +37,7 @@ STEP ONE COMPLETE.
 We want the nav area to turn red to indicate whether it's currently in 'red alert' mode. Per the code guidelines, every class indicating some kind of state must also have a class indicating the opposite of that state - so our `is-red-alert` class will need a counterpart `is-not-red-alert` class. Luckily the `isOrNot` utility method will do this for us, so don't worry too much about it. All of the classes being applied to a component need to be in a single string that's passed to the rendered element's `className` property.
 
 Classes for components are stored right next to the components, so adjacent to `nav.js` there should be a `nav.scss`. Per the style guidelines, a style to indicate the 'red alert' state would be `is-red-alert`. Per the `stylelint` rules, colors have to be stored in variables. Ultimately, we'll probably end up with something like:
-```
+```javascript
 ...
 
 .viewer--components--nav {
@@ -64,7 +64,7 @@ To catch up a bit, recall that we saw `NavStore.onChange` being fed a callback t
 Likewise, `NavStore.getState` isn't really a method on `NavStore`, but on `Common/Flux/Store` - it just returns the store's `state`.
 
 All of that exploration was to figure out where `Nav`'s `navState` prop was coming from and to figure out how to add another state property to track the nav's 'red alert' status. In `NavStore.init`, we'll need to add a property to keep track of whether the red alert status is enabled or not. Presumably we'll be initializing this new property with the rest of the draft/visit data, too. But set it to `false` by default just in case whatever's initializing the store doesn't have the red alert status.
-```
+```javascript
 class NavStore extends Store {
 ...
 	init(draftId, model, startingId, startingPath, visitId, viewState = {}, isRedAlertEnabled = false) {
@@ -75,7 +75,7 @@ class NavStore extends Store {
 ```
 Now that we have a state property that we can read in the `Nav` component, we can go back to the component and assign a class based on it. But first, it's a good idea to add a method to `NavUtil` that can tell us what the red alert status is. At the moment it's pretty simple - it's a boolean on the `NavStore` state, not super complicated - but the idea is to extract any potential future logic for determining 'is red alert on; yes or no' out of the controller, so this method would save the trouble in the future.
 
-```
+```javascript
 const NavUtil = {
 ...
 	isRedAlertEnabled(state) {
@@ -86,7 +86,7 @@ const NavUtil = {
 
 Then we just have to pass `navState` into that method and assign its return to a value for use.
 
-```
+```javascript
 export default class Nav extends React.Component {
 ...
 	render() {
@@ -103,7 +103,7 @@ Just keep in mind that this is a string, so don't leave any hanging plus signs.
 So now we have a button on the page, `NavStore` has a state property to keep track of red alert status, and (presumably) classes are being applied correctly based on the value of it - now we need to rig up the button to tell the store to change the red alert status. We can see elsewhere in `Nav` that there are numerous methods in `NavUtil` that interpret the state from `NavStore` and make changes to it, so `NavUtil` is probably the most prudent place for a method that changes the value of `NavStore.state.redAlert`.
 
 Call it `setRedAlert` per code guidelines, and have it take in a boolean value we want the red alert status to be. To change the state we'll need to trigger an event in the dispatcher and pass a value to it, like:
-```
+```javascript
 const NavUtil = {
 ...
 	setRedAlert(redAlert) {
@@ -118,7 +118,7 @@ const NavUtil = {
 We also need to add an `onClick` listener to the button we made in the `Nav` component to actually run this code. Since we have to pass an argument to the new method, we'll need a method that calls the new `NavUtil` method which is itself triggered by clicking the button.
 
 In the interest of not defining a whole new function every time the nav element is re-rendered, attach a method to the class that we can use instead. Per code guidelines, it should probably be called `onRedAlertClick`. In order to make it usable, you'll have to bind it to the class in the constructor, like so:
-```
+```javascript
 	constructor(props) {
 		super(props)
 ...
@@ -134,12 +134,12 @@ And then define it elsewhere like:
 ```
 
 Then add the `onClick` handler to the button:
-```
+```javascript
 <Button onClick={this.onClickRedAlert}>
 ```
 
 This won't do anything unless there's a corresponding event for the dispatcher to listen for, though. In `NavStore`, look for the part of the code where all the dispatcher's events are defined, and add a new one for the `nav:setRedAlert` event we're planning on using.
-```
+```javascript
 class NavStore extends Store {
 ...
 		Dispatcher.on(
@@ -157,8 +157,8 @@ STEP TWO COMPLETE.
 
 So we've added a button to the navigation area and clicking it toggles red alert mode on and off, but we're not logging these toggle events and we're not persisting red alert mode between page loads. In order to do both, we need to send a message to the backend whenever the button is clicked.
 
-`NavStore` is where we're updating the state locally, and if we look around the class we can see it using `APIUtil` to communicate with the backend as well. Just modify the dispatch event handler that we wrote earlier. Every event needs a draft ID, a visit ID, an event version (per event/action?), and an action for the backend to hitch onto. Payloads for events are optional, but since this event is meant to change something it'll need a payload. Indicate that we're switching the red alert status from true to false or vice versa:
-```
+`NavStore` is where we're updating the state locally, and if we look around the class we can see it using `APIUtil` to communicate with the backend as well. Just modify the dispatch event handler that we wrote earlier. Every event needs a draft ID, a visit ID, an action version, and an action for the backend to hitch onto. Payloads for events are optional, but since this event is meant to change something it'll need a payload. Indicate that we're switching the red alert status from true to false or vice versa:
+```javascript
 'nav:setRedAlert': payload => {
 	APIUtil.postEvent({
 		draftId: this.state.draftId,
@@ -180,7 +180,8 @@ Looking at `APIUtil.postEvent` we can see that it's posting to '/api/events'. Lo
 STEP THREE COMPLETE.
 
 Before we can do anything else, we need a place in the database to store the red alert status of a draft for a given person. While typically this would be attached to something that exists already (probably `view_state`), for demonstration purposes we'll just make a whole new table. We'd need a migration regardless. Luckily, `obojobo-express` has a command-line helper tool that assists with the creation of migrations. In an unoccupied terminal tab, cd into `projects/app/obojobo-express` and run `yarn db:createmigration create-red-alert-status`. The output of this will indicate where the newly created migration file was placed - open it up. Previous migrations can be examined for ideas of how to write this one, but it'll look like:
-```
+
+```javascript
 'use strict'
 
 let dbm
@@ -239,6 +240,7 @@ exports._meta = {
   'version': 1
 }
 ```
+
 This'll create a table named 'red_alert_status' with columns 'id', 'created_at', 'user_id', 'draft_id', and 'is_enabled' with indices on the 'user_id' and 'draft_id' columns and a requirement that no two rows have the same 'user_id' and 'draft_id'. Make sure the database docker machine is running and then run `yarn db:migrateup` from the `obojobo-express` folder. Assuming nothing went wrong, now we'll have a table to persist our red alert states in.
 
 STEP FOUR COMPLETE.
@@ -248,7 +250,8 @@ Now events are being logged and we have a database to persist the red alert stat
 It so happens that there's already some code that handles events from the viewer - `packages/app/obojobo-express/viewer_events.js`.
 
 We'll have to add a new listener for the `client:nav:setRedAlert` event. It'll look like:
-```
+
+```javascript
 oboEvents.on('client:nav:setRedAlert', event => {
 	const userId = event.userId
 	const draftId = event.draftId
@@ -275,18 +278,21 @@ oboEvents.on('client:nav:setRedAlert', event => {
 		})
 })
 ```
+
 This will be using a couple of things that are not currently available in this file, but we just have to require them at the top:
-```
+
+```javascript
 const db = oboRequire('db')
 const logger = oboRequire('logger')
 ```
+
 Now when we click the button in the frontend, we should either be seeing a row added to the `red_alert_status` table, or modified to match whatever the current status of the red alert mode is in the frontend. The last thing to do is make sure that when the page reloads, it gets the current red alert status from the backend.
 
 A while back, we saw that `NavStore` is having its `state` initialized inside the `componentDidMount` method of the `ViewerApp` component in `obojobo-document-engine`. Go back to `packages/app/obojobo-document-engine/src/scripts/viewer/components/viewer-app.js` and look in `componentDidMount` to see the chain of API calls that grab all of the data necessary for the document viewer. Two steps occur before `NavStore` is fed data - one call to `requestStart` and one call to `getDraft`. `APIUtil.requestStart` is making a call to the `/api/visits/start` endpoint and providing the draft ID - that's as good a place as any to look up the red alert status of the provided draft for the current user and pass it back to the front end.
 
 The API code running at that endpoint is in `packages/app/obojobo-express/routes/api/visits.js`. There are a few ways we could approach adding the red alert status to what's passed back to the front end, but the easiest thing would probably be to track it in a new variable and just add a new promise to the beginning of the chain that queries the database. We can't be sure that there will be a record in the database for this draft/user combo, so default the new variable to false and make sure we only try to set it if we actually get a result from the database. Don't forget to also set a new constant `userId` to store the ID of the current user for easy use in the query.
 
-```
+```javascript
 router
 	.route('/start')
 	.post([requireCurrentUser, requireCurrentDocument, requireVisitId, checkValidationRules])
@@ -321,19 +327,22 @@ router
 ```
 
 This file wasn't previously performing any queries so we'll also have to require the `db` class at the top of the file.
-```
+
+```javascript
 const db = oboRequire('db')
 ```
 
 Then we just have to remember to add it to the payload being sent back.
-```
+
+```javascript
 				res.success({
 					isRedAlertEnabled,
 ...
 ```
 
 That should take care of the backend. Now we need to go back to the frontend and make sure we track the new data we're getting from `APIUtil.requestStart`.
-```
+
+```javascript
 	componentDidMount() {
 ...
 		let isRedAlertEnabled
@@ -344,8 +353,10 @@ That should take care of the backend. Now we need to go back to the frontend and
 				isRedAlertEnabled = visit.value.isRedAlertEnabled
 ...
 ```
+
 And then pass it into `NavStore.init`
-```
+
+```javascript
 				NavStore.init(
 					OboModel.getRoot().get('draftId'),
 					model,
@@ -370,9 +381,11 @@ Tests for any of the five app packages are usually located in the `__tests__` di
  FAIL  packages/app/obojobo-express/__tests__/routes/api/visits.test.js
 ```
 A little further down, and we can see the specific test that's failing in that file:
-```
+
+```javascript
 `/start in preview works and doesnt care about matching draft_content_ids`
 ```
+
 And under that, it'll show us where specifically in the file that test is and why it's failing: Line 270, because a snapshot doesn't match what we're getting out of the code. We may as well make any necessary snapshot updates first, just to get them out of the way before we start adjusting tests.
 
 We can press the 'i' key to run the tests in interactive snapshot update mode - rather than updating every snapshot automatically, it'll run the tests with snapshot failures and give us the option to address each snapshot mismatch one at a time.
@@ -394,7 +407,8 @@ For now, we'll be seeing some more test failures. The next one from the top:
  FAIL  packages/app/obojobo-document-engine/__tests__/Viewer/components/nav.test.js
 ```
 There are numerous tests failing here, but a quick glance suggests that they're all failing for the same reason. The test runner will show us line 203 in the `Nav` component, where we're checking `NavUtil.isRedAlertEnabled`. The runner is complaining that there's no such function, even though we definitely added it. The actual problem is that `NavUtil` is being mocked on line 50 of the test file, and the mock doesn't include a `isRedAlertEnabled` function. To start, add one to the mock:
-```
+
+```javascript
 // NavUtil
 jest.mock('../../../src/scripts/viewer/util/nav-util', () => ({
 	canNavigate: jest.fn(),
@@ -408,6 +422,7 @@ jest.mock('../../../src/scripts/viewer/util/nav-util', () => ({
 	setRedAlert: jest.fn()
 }))
 ```
+
 We also added `setRedAlert` to save us having to go back and add it separately later, when we're writing tests to check the new code.
 
 Save the file and the tests will run automatically, this time with fewer failures. Except it looks like there are new snapshot failures that need to be worked out. Follow the same procedure as before - press the 'i' key to start addressing them one at a time.
@@ -421,8 +436,10 @@ It looks like there are no more failures - but that's a lie. Press the 'a' key t
 ```
  FAIL  packages/app/obojobo-express/__tests__/viewer_events.test.js
 ```
+
 In this case, it's failing on line 37 - where it expects `oboEvents.on` to have been called twice, it's now being called three times. If we look at `packages/app/obojobo-express/viewer_events.js` we can see why - we added the `client:nav:setRedAlert` event. So our first addition to the tests here is to make sure `oboEvents.on` was called to set up the new event, and to change how many times we expect it to be called.
-```
+
+```javascript
 	test('registers expected events', () => {
 ...
 		expect(oboEvents.on).toBeCalledWith('client:nav:setRedAlert', expect.any(Function))
@@ -435,7 +452,7 @@ STEP SIX COMPLETE.
 
 The last thing to do is adjust the tests to cover everything we added.
 
-We can generate coverage documentation by running `yarn test --coverage --coverageReporters=lcov --watchAll`. Once this finishes the first time, a coverage document will be available at `obojoboRootDirectory/coverage/lcov-report/index.html`. This'll make it easy to see which files are being covered and by how much.
+We can generate coverage documentation by running `yarn test --coverage --coverageReporters=lcov --watchAll`. Once this finishes the first time, a coverage document will be available at `obojoboRootDirectory/coverage/lcov-report/index.html`. This'll make it easy to see which files are being covered and by how much. Note here that sometimes the 'coverage' and 'watch' functionalities don't play nicely together - if anything starts acting strangely, restarting the tests seems to get everything back to normal.
 
 May as well go from top to bottom. The first place where coverage isn't at 100% is `app/obojobo-document-engine/src/scripts/viewer/components`. Click that link and it'll give us more details on the files contained in that folder. Here we can see that only `nav.js` isn't 100% covered. Click that link and it'll show us that the `onClickRedAlert` method is not being run at all. Keep in mind also that we need to test other things that are technically already covered - we need to make sure the `is-red-alert` class is applied correctly, for instance.
 
@@ -494,8 +511,6 @@ With that out of the way, now we need to add a test to make sure the new `onClic
 		expect(NavUtil.setRedAlert).toHaveBeenCalledWith(redAlert)
 	})
 ```
-
-NOTE: It doesn't look like the coverage documents are being updated after adding new tests that should be increasing coverage, but killing the watch process and starting over does the trick.
 
 With that done, coverage for the `Nav` element is back up to 100% and our tests are making sure our new classes are applied
 
