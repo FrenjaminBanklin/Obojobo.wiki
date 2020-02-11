@@ -703,6 +703,14 @@ test('/start gets red alert status of current user/draft from DB', () => {
 	})
 ```
 
+You'll also need to make sure the mocks for `db.oneOrNone` are reset before each test is run, so we don't have any interference between tests:
+```
+...
+	beforeEach(() => {
+		db.oneOrNone.mockReset()
+...
+```
+
 If you haven't already, run all the unit tests with coverage again - we should now be back up to 100%, with all of our new code being tested and covered.
 
 With that all done, go through the usual git add/commit process to run Obojobo's pre-commit hooks - which will check all of the modified files to make sure they match the style guidelines and also run all the tests to make sure they pass and meet coverage requirements.
