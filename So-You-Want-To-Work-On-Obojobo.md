@@ -1,8 +1,8 @@
-This text will follow along with the [Obojobo Training Issue](https://github.com/ucfopen/Obojobo/issues/89), which touches briefly on a multitude of Obojobo's mechanics.
+This text will roughly follow the [Obojobo Training Issue](https://github.com/ucfopen/Obojobo/issues/89), which touches briefly on a multitude of Obojobo's mechanics.
 
 # Start the Dev Environment
 
-Follow the instructions on the [Obojobo GitHub Repository's Main Page](https://github.com/ucfopen/Obojobo) to get the Obojobo dev environment running and log in - there's a lot of stuff that goes on in those few steps that I'll have to try remembering to come back and expand on later. Do the branch checkout etc. as well (following the guidelines in the [Obojobo Contributing Wiki page](https://github.com/ucfopen/Obojobo/wiki/Contributing)) then start following the instructions. Follow also the [Obojobo Style Guidelines](https://github.com/ucfopen/Obojobo/wiki/Developer-Code-Style-Guide).
+Follow the instructions on the [Obojobo GitHub Repository's Main Page](https://github.com/ucfopen/Obojobo) to get the Obojobo dev environment running and log in - there's a lot of stuff that goes on in those few steps, but for the purposes of doing this quick and simple update it's not super important. Do the branch checkout etc. as well (following the guidelines in the [Obojobo Contributing Wiki page](https://github.com/ucfopen/Obojobo/wiki/Contributing)) then start following the instructions. Follow also the [Obojobo Style Guidelines](https://github.com/ucfopen/Obojobo/wiki/Developer-Code-Style-Guide).
 
 It might not hurt to also run `yarn:test` prior to doing anything just to establish that if anything breaks it's absolutely your fault.
 
@@ -18,7 +18,7 @@ We want to add a button to the nav area, so we need to find the code for the com
 
 `app` has six further divisions in it, as follows:
 * `obojobo-document-engine`: Contains code pertaining to the viewer and editor applications.
-* `obojobo-document-json-parser` Contains code pertaining to translating JSON objects into the Obojobo document engine.
+* `obojobo-document-json-parser`: Contains code pertaining to translating JSON objects into the Obojobo document engine.
 * `obojobo-document-xml-parser`: Contains code pertaining to translating XML objects into the Obojobo document engine.
 * `obojobo-express`: Contains code pertaining to the vast majority of the Obojobo backend - API endpoints, database migrations and abstraction models, views, etc.
 * `obojobo-module-selector`: Contains code pertaining to LTI learning module lookup and selection interface.
