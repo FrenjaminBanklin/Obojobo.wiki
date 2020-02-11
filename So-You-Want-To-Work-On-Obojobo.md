@@ -457,7 +457,8 @@ We can generate coverage documentation by running `yarn test --coverage --covera
 May as well go from top to bottom. The first place where coverage isn't at 100% is `app/obojobo-document-engine/src/scripts/viewer/components`. Click that link and it'll give us more details on the files contained in that folder. Here we can see that only `nav.js` isn't 100% covered. Click that link and it'll show us that the `onClickRedAlert` method is not being run at all. Keep in mind also that we need to test other things that are technically already covered - we need to make sure the `is-red-alert` class is applied correctly, for instance.
 
 Since that one's more forgettable, let's handle it before it gets away from us forever. The test covering the `Nav` component can be found at `packages/app/obojobo-document-engine/__test__/Viewer/components/nav.test.js`. Recall from earlier that we saw a few places where the component was rendered and compared based on certain inputs. That's an appropriate location to make sure the red alert classes are being applied, like this:
-```
+
+```javascript
 	test('renders red alert classes appropriately (redAlert=true)', () => {
 		const redAlert = true
 		NavUtil.getOrderedList.mockReturnValueOnce(navItems)
@@ -490,7 +491,8 @@ Since that one's more forgettable, let's handle it before it gets away from us f
 ```
 
 With that out of the way, now we need to add a test to make sure the new `onClickRedAlert` function we wrote is behaving properly. Luckily it's as easy as making sure the correct `NavUtil` methods are being called with the correct arguments:
-```
+
+```javascript
 	test('onClickRedAlert calls NavUtil.isRedAlertEnabled and NavUtil.setRedAlert', () => {
 		const redAlert = true
 		NavUtil.getOrderedList.mockReturnValueOnce(navItems)
@@ -515,7 +517,8 @@ With that out of the way, now we need to add a test to make sure the new `onClic
 With that done, coverage for the `Nav` element is back up to 100% and our tests are making sure our new classes are applied
 
 The next thing down the list that's not fully covered any more is `app/obojobo-document-engine/src/scripts/viewer/stores`, specifically `nav-store.js`. Predictably, the new dispatcher event `nav:setRedAlert` is not being tested yet. The `NavStore` tests can be found in `packages/app/obojobo-document-engine/__tests__/Viewer/stores/nav-store.test.js`. We need to make sure that the API payload matches what we expect the dispatcher's callback to send, and that the store's state is set accordingly. This test can technically go anywhere in the file, but it makes the most sense to put it with the rest of the event tests - probably after the `question:scoreSet sets flag with a score of 100` test.
-```
+
+```javascript
 	test('nav:setRedAlert event fires and updates state', () => {
 		const redAlert = false
 		NavStore.setState({
@@ -539,7 +542,8 @@ The next thing down the list that's not fully covered any more is `app/obojobo-d
 The next item in the list below 100% is `app/obojobo-document-engine/src/scripts/viewer/util`: `nav-util.js`. The two new methods we added, `isRedAlertEnabled` and `setRedAlert` both need testing. Like usual, the tests are in `packages/app/obojobo-document-engine/__tests__/Viewer/util/nav-util.test.js`.
 
 `NavUtil.isRedAlertEnabled` is pretty simple - it returns the `redAlert` property of the state object passed into it:
-```
+
+```javascript
 	test('isRedAlertEnabled returns the red alert status from a state object', () => {
 		const redAlert = true
 		const navState = {
@@ -551,7 +555,8 @@ The next item in the list below 100% is `app/obojobo-document-engine/src/scripts
 ```
 
 `NavUtil.setRedAlert` is only a little more complicated - we need to make sure the dispatcher was triggered with the right payload based on its input:
-```
+
+```javascript
 	test('setRedAlert calls Dispatcher.trigger', () => {
 		const redAlert = true
 		NavUtil.setRedAlert(redAlert)
@@ -566,7 +571,7 @@ The next thing is `app/obojobo-express`:`viewer_events.js`, where we now need to
 
 Before we actually write the new test, we're going to have to both require and mock `db` and `logger` since our new event is going to be talking to one or the other, and we need to test both possibilities. We'll also want to make sure `db.none` (the db function we call when inserting our new red alert record) and `logger.error` (the logger function we call if something goes wrong inserting our new red alert record) mocks are reset before each test runs.
 
-```
+```javascript
 jest.mock('../db')
 jest.mock('../logger')
 ...
@@ -583,7 +588,8 @@ describe('viewer events', () => {
 ```
 
 Now to write two tests - one to make sure the DB insert is being fed the correct inputs:
-```
+
+```javascript
 	test('client:nav:setRedAlert (insert success)', () => {
 		expect.hasAssertions()
 
@@ -608,8 +614,10 @@ Now to write two tests - one to make sure the DB insert is being fed the correct
 		})
 	})
 ```
+
 ...and one to make sure the logger is being given the right values for an error if the DB insert fails:
-```
+
+```javascript
 	test('client:nav:setRedAlert (insert error)', () => {
 		expect.hasAssertions()
 
@@ -639,7 +647,8 @@ Now to write two tests - one to make sure the DB insert is being fed the correct
 ```
 
 All that's left is to test the new code that gets the current red alert status of a draft for a user when a visit starts. That'll be in `packages/app/obojobo-express/__tests__/api/visits.test.js` For completeness we'll need two tests here, too. One to make sure the default red alert status is sent back to the front end when the database query doesn't return any results:
-```
+
+```javascript
 	test('/start uses default red alert status of current user/draft when DB does not return one', () => {
 		expect.hasAssertions()
 		const originalVisitSession = {}
@@ -673,8 +682,10 @@ All that's left is to test the new code that gets the current red alert status o
 			})
 	})
 ```
+
 ...and one to make sure that if the database returns a value, that one is sent to the front end:
-```
+
+```javascript
 test('/start gets red alert status of current user/draft from DB', () => {
 		const isRedAlertEnabled = true
 		expect.hasAssertions()
@@ -719,7 +730,8 @@ test('/start gets red alert status of current user/draft from DB', () => {
 ```
 
 You'll also need to make sure the mocks for `db.oneOrNone` are reset before each test is run, so we don't have any interference between tests:
-```
+
+```javascript
 ...
 	beforeEach(() => {
 		db.oneOrNone.mockReset()
