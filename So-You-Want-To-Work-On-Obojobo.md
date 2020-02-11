@@ -278,14 +278,13 @@ oboEvents.on('client:nav:setRedAlert', event => {
 This will be using a couple of things that are not currently available in this file, but we just have to require them at the top:
 ```
 const db = oboRequire('db')
-...
 const logger = oboRequire('logger')
 ```
 Now when we click the button in the frontend, we should either be seeing a row added to the `red_alert_status` table, or modified to match whatever the current status of the red alert mode is in the frontend. The last thing to do is make sure that when the page reloads, it gets the current red alert status from the backend.
 
 A while back, we saw that `NavStore` is having its `state` initialized inside the `componentDidMount` method of the `ViewerApp` component in `obojobo-document-engine`. Go back to `packages/app/obojobo-document-engine/src/scripts/viewer/components/viewer-app.js` and look in `componentDidMount` to see the chain of API calls that grab all of the data necessary for the document viewer. Two steps occur before `NavStore` is fed data - one call to `requestStart` and one call to `getDraft`. `APIUtil.requestStart` is making a call to the `/api/visits/start` endpoint and providing the draft ID - that's as good a place as any to look up the red alert status of the provided draft for the current user and pass it back to the front end.
 
-The API code running at that endpoint is in `packages/app/obojobo-express/routes/api/visits.js`. There are a few ways we could approach adding the red alert status to what's passed back to the front end, but the easiest thing would probably be to track it in a new variable and just add a new promise to the beginning of the chain that queries the database. We can't be sure that there will be a record in the database for this draft/user combo, so default the new variable to false and make sure we only try to set it if we actually get a result from the database.
+The API code running at that endpoint is in `packages/app/obojobo-express/routes/api/visits.js`. There are a few ways we could approach adding the red alert status to what's passed back to the front end, but the easiest thing would probably be to track it in a new variable and just add a new promise to the beginning of the chain that queries the database. We can't be sure that there will be a record in the database for this draft/user combo, so default the new variable to false and make sure we only try to set it if we actually get a result from the database. Don't forget to also set a new constant `userId` to store the ID of the current user for easy use in the query.
 
 ```
 router
@@ -293,6 +292,8 @@ router
 	.post([requireCurrentUser, requireCurrentDocument, requireVisitId, checkValidationRules])
 	.post((req, res) => {
 		let isRedAlertEnabled = false
+...
+		const userId = req.currentUser.id
 ...
 		return req
 			.getCurrentVisitFromRequest()
