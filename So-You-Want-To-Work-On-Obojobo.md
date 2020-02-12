@@ -376,7 +376,7 @@ We've added a button to the left-hand navigation area of the document viewer tha
 
 Running `yarn test --watchAll` in the root directory for the project will run all of the unit tests and watch files for changes so we can work on the broken tests until they're no longer broken. While it's still in watch mode, we can press the Enter/Return key to manually re-run the tests - but it should automatically run the relevant tests again any time we update one of the test files. Also Obojobo is a pretty big project with a whole lot of tests, so expect it to take a while to run them all.
 
-Tests for any of the five app packages are usually located in the `__tests__` directory for that package, and subdirectory structures will typically be mirrored within `__tests__`. Based on our changes, it looks like 4 test suites and 29 individual tests are now failing, along with 5 snapshot checks. From the top, we can see some complaints coming from the React test renderer - ignore those, focus on the first test failure:
+Tests for any of the five app packages are usually located in the `__tests__` directory for that package, and subdirectory structures will typically be mirrored within `__tests__`. Based on our changes, it looks like 4 test suites and 29 individual tests are now failing, along with 5 snapshot checks. From the top, you might see some complaints coming from the React test renderer - ignore those, focus on the first test failure:
 ```
  FAIL  packages/app/obojobo-express/__tests__/routes/api/visits.test.js
 ```
