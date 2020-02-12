@@ -382,13 +382,15 @@ Tests for any of the five app packages are usually located in the `__tests__` di
 ```
 A little further down, and we can see the specific test that's failing in that file:
 
-```javascript
+```
 `/start in preview works and doesnt care about matching draft_content_ids`
 ```
 
 And under that, it'll show us where specifically in the file that test is and why it's failing: Line 270, because a snapshot doesn't match what we're getting out of the code. We may as well make any necessary snapshot updates first, just to get them out of the way before we start adjusting tests.
 
 We can press the 'i' key to run the tests in interactive snapshot update mode - rather than updating every snapshot automatically, it'll run the tests with snapshot failures and give us the option to address each snapshot mismatch one at a time.
+
+> NOTE: I've encountered strange inconsistencies in which snapshot mismatches come up first while in interactive mode. I'm not sure what causes this or how to fix it, but in spite of the order being unreliable it does still appear to hit all of the mismatched described below.
 
 Do that, and we'll come to the first snapshot failure. It's failing because the snapshot is missing the new `isRedAlertEnabled` property that we added - doesn't seem like it would be unsafe to update this snapshot with that one change. Update this snapshot to match the new object by pressing the 'u' key. Do that, and it'll move on to the next test with a snapshot failure.
 
@@ -429,7 +431,7 @@ Save the file and the tests will run automatically, this time with fewer failure
 
 Luckily all of the mismatches we're about to see are pretty straightforward. Two new things have been added to the `Nav` component - the `nav` element itself has one of two new classes, `is-red-alert` or `is-not-red-alert`, and there's a whole new `Button` component attached to it. The description of the snapshot differences match our expectations, so proceed through each mismatch and update them individually then return to watch mode afterwards.
 
-NOTE: I encountered some weird issues where it complained about snapshots not matching, but when going through the interactive update process it wouldn't identify any mismatches to correct. I had to correct the snapshots by hand before it would let me move on.
+> NOTE: I encountered some weird issues where it complained about snapshots not matching, but when going through the interactive update process it wouldn't identify any mismatches to correct. I had to correct the snapshots by hand before it would let me move on.
 
 It looks like there are no more failures - but that's a lie. Press the 'a' key to run all tests again, after which we'll have one more test failure to deal with.
 
@@ -452,7 +454,9 @@ STEP SIX COMPLETE.
 
 The last thing to do is adjust the tests to cover everything we added.
 
-We can generate coverage documentation by running `yarn test --coverage --coverageReporters=lcov --watchAll`. Once this finishes the first time, a coverage document will be available at `obojoboRootDirectory/coverage/lcov-report/index.html`. This'll make it easy to see which files are being covered and by how much. Note here that sometimes the 'coverage' and 'watch' functionalities don't play nicely together - if anything starts acting strangely, restarting the tests seems to get everything back to normal.
+We can generate coverage documentation by running `yarn test --coverage --coverageReporters=lcov --watchAll`. Once this finishes the first time, a coverage document will be available at `obojoboRootDirectory/coverage/lcov-report/index.html`. This'll make it easy to see which files are being covered and by how much.
+
+> NOTE: Sometimes the 'coverage' and 'watch' functionalities don't play nicely together - if anything starts acting strangely, restarting the tests seems to reliably get everything back to normal.
 
 May as well go from top to bottom. The first place where coverage isn't at 100% is `app/obojobo-document-engine/src/scripts/viewer/components`. Click that link and it'll give us more details on the files contained in that folder. Here we can see that only `nav.js` isn't 100% covered. Click that link and it'll show us that the `onClickRedAlert` method is not being run at all. Keep in mind also that we need to test other things that are technically already covered - we need to make sure the `is-red-alert` class is applied correctly, for instance.
 
