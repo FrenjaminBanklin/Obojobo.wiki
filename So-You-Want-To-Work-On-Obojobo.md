@@ -309,8 +309,7 @@ router
 			.then(() => db
 				.oneOrNone(
 					`
-						SELECT is_enabled
-						FROM red_alert_status
+						SELECT is_enabled FROM red_alert_status
 						WHERE
 							user_id = $[userId]
 							AND draft_id = $[draftId]
@@ -692,7 +691,7 @@ All that's left is to test the new code that gets the current red alert status o
 ...and one to make sure that if the database returns a value, that one is sent to the front end:
 
 ```javascript
-test('/start gets red alert status of current user/draft from DB', () => {
+	test('/start gets red alert status of current user/draft from DB', () => {
 		const isRedAlertEnabled = true
 		expect.hasAssertions()
 		const originalVisitSession = {}
