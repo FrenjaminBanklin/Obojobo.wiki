@@ -37,7 +37,7 @@ STEP ONE COMPLETE.
 We want the nav area to turn red to indicate whether it's currently in 'red alert' mode. Per the code guidelines, every class indicating some kind of state must also have a class indicating the opposite of that state - so our `is-red-alert` class will need a counterpart `is-not-red-alert` class. Luckily the `isOrNot` utility method will do this for us, so don't worry too much about it. All of the classes being applied to a component need to be in a single string that's passed to the rendered element's `className` property.
 
 Classes for components are stored right next to the components, so adjacent to `nav.js` there should be a `nav.scss`. Per the style guidelines, a style to indicate the 'red alert' state would be `is-red-alert`. Per the `stylelint` rules, colors have to be stored in variables. Ultimately, we'll probably end up with something like:
-```javascript
+```sass
 ...
 
 .viewer--components--nav {
