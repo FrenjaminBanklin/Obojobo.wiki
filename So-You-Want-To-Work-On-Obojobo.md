@@ -579,15 +579,17 @@ Before we actually write the new test, we're going to have to both require and m
 jest.mock('../db')
 jest.mock('../logger')
 ...
-const db = oboRequire('db')
-const logger = oboRequire('logger')
+let db
+let logger
 ...
 describe('viewer events', () => {
 ...
+
 	beforeEach(() => {
+		jest.resetAllMocks()
 		jest.resetModules()
-		db.none.mockReset()
-		logger.error.mockReset()
+		db = oboRequire('db')
+		logger = oboRequire('logger')
 ...
 ```
 
