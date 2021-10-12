@@ -1,18 +1,20 @@
 I'm going to try making an obonode from scratch.
 Documentation on how obonodes work basically doesn't exist.
 Documentation on how to add to the obonode library definitely doesn't exist.
-Therefore I have no idea what I'm doing, despite the Slate docs:
+Therefore I have no idea what I'm doing, despite the Slate docs saying:
 ```Slate lets you build rich, intuitive editors... without your codebase getting mired in complexity.```
 So apparently obonode code isn't complex, I'm just not smart enough to understand how 78 separate files of uncommented black voodoo code magically combine to render a paragraph of text on the screen. My bad.
 
-Well, there's https://github.com/ucfopen/Obojobo/wiki/Anatomy-of-an-Obojobo-Node-or-Chunk - but aside from pointing out the absolute bare minimum possible required files, there's nothing here that explains how obonodes work or what goes into creating one from scratch.
-There's also https://ucfopen.github.io/Obojobo-Docs/releases/v12.1.0/developers/ but if I'm being honest it seems less like a 'here's how obonodes work' and more like a 'here's what obonodes have in them and if you use the XML/JSON editor to write your documents like a psychopath and any of this is missing everything will break', and I can barely make heads or tails of what these pages are trying to convey anyway.
+Well, there's [this wiki page](https://github.com/ucfopen/Obojobo/wiki/Anatomy-of-an-Obojobo-Node-or-Chunk) - but aside from pointing out the absolute bare minimum possible required files, there's nothing here that explains how obonodes work or what goes into creating one from scratch.
+There's also [this page in the official documentation](https://ucfopen.github.io/Obojobo-Docs/releases/v12.1.0/developers/) but if I'm being honest it seems less like a 'here's how obonodes work' and more like a 'here's what obonodes have in them and if you use the XML/JSON editor to write your content like a psychopath and any of this is missing everything will break', and I can barely make heads or tails of what these pages are trying to convey anyway.
 
-Saying it here: I'm going to frequently point out how we're either making things up or copy/pasting them from existing code because there's no documentation. I'm doing this because the fact that there's no documentation for arguably the most complicated and important aspect of Obojobo annoys the absolute crap out of me. Presumably most of this snark will be removed whenever I translate this into an actual document for public consumption. In the meantime, bear with me.
+Saying it here: As I write this I'm going to frequently point out how we're either making things up or copy/pasting them from existing code because there's no documentation. I'm doing this because the fact that there's no documentation for arguably the most complicated and important aspect of Obojobo annoys the absolute crap out of me. Presumably most of this snark will be removed whenever I translate this into an actual document for public consumption. In the meantime it helps me vent some small portion of my frustration with how convoluted and aggravating this process is, so bear with me.
 
-So I'm going to keep my stream of thought notes here as I stumble through it. Hopefully at the end I'll have a functional obonode and enough notes here that I can translate into a 'how-to' guide for others to use in the future. Or maybe if anybody's observing the growth of this page as I slog through this process and happens to know what they're doing, they can drop nuggets of wisdom that can potentially be used to enrich whatever I end up with.
+So I'm going to keep my stream of thought notes here as I stumble through this ordeal. Hopefully at the end I'll have a functional obonode and enough notes here that I can translate into a 'how-to' guide for others to use in the future. Or maybe if anybody's observing the growth of this page as I slog through this process and happens to know what they're doing, they can drop nuggets of wisdom that can potentially be used to enrich whatever I end up with.
 
-God have mercy on our souls.
+As the great Charles Martinet once said:
+https://www.youtube.com/watch?v=7VvkXA6xpqI
+
 STEP ONE:
 Create a new folder under `packages/obonode`.
 
@@ -26,6 +28,139 @@ Again, there is no documentation - so we're kind of stuck looking at the existin
 
 I assume even this file has a lot of potential for nuance that I'm going to miss because there's no documentation, so let's just hope for the best.
 
-So we create that file. Now we have a `packages/obonode/obojobo-chunks-text/index.js`.
+So we create that file. Now we have a `packages/obonode/obojobo-chunks-text-image/index.js`. What goes in there?
+Since there's no documentation, we'll just have to check the index.js file of an existing chunk and see if we can figure out what's going on. Since this is kind of like the existing text chunk, let's look at `packages/obonode/obojobo-chunks-text/index.js`.
 
+```
+module.exports = {
+	obojobo: {
+		clientScripts: {
+			viewer: 'viewer.js',
+			editor: 'editor.js'
+		}
+	}
+}
+```
+It's a start, I guess. But we have no idea what these mean. Or what's accessing them. So maybe we should start by taking a few steps back.
 
+STEP ZERO:
+What's even looking for this file?
+It's an `index.js` file so I guess it'll just be loaded by default for whatever's `import`ing or `require`ing these directories. From what I can tell, there's even MORE undocumented automagic going on in the compilation/build process that's finding all of these packages, importing them, parsing these `index.js` files into objects and then using the `clientScripts` key to add the given files to a list of Webpack entries. The specifics of that are probably not super important for the creation of the obonode itself, but it's probably worth knowing that the `gatherClientScriptsFromModules` method in `packages/util/obojobo-lib-utils/index.js` seems to be what's pulling these keys out and doing work with them.
+Comparing the code above to the `index.js` file in just about any other obonode, `obonode/obojobo-chunks-materia` for example, quickly reveals that there are way more things that could be in there besides just `clientScripts`. No documentation to tell us why though, so we'll just ignore all that for now.
+
+So we're assuming that some combination of that util function and webpack will be grabbing this file and using `clientScripts` to intelligently generate a list of files to build with it. Fair enough.
+
+STEP THREE:
+So we have an `index.js` file and that's got a `clientScripts` key pointing out two things: `viewer.js` and `editor.js`. We don't really know what those are because there's no documentation. But we've already copied and pasted this file from another obonode, so let's do the same for those two. From top to bottom, `viewer.js`. I guess we can at least start by basing this on `packages/obonode/obojobo-chunks-text/viewer.js`:
+
+```
+import Common from 'obojobo-document-engine/src/scripts/common'
+import ViewerComponent from './viewer-component'
+
+Common.Registry.registerModel('ObojoboDraft.Chunks.Text', {
+	adapter: Common.chunk.textChunk.TextGroupAdapter,
+	componentClass: ViewerComponent,
+	default: true,
+	type: 'chunk'
+})
+```
+
+Okay, so it looks like this is adding some information to a registry of some kind. The actual thing doing that is in [packages/app/obojobo-document-engine/src/scripts/common/registry.js](https://github.com/ucfopen/Obojobo/blob/master/packages/app/obojobo-document-engine/src/scripts/common/registry.js#L78). It seems like this is combining the object provided with a set of reasonable defaults and then adding the resulting object to a (I assume) globally available map with the key of `ObojoboDraft.Chunks.Text`. This particular one also appears to be using some kind of [standard adapter](https://github.com/ucfopen/Obojobo/blob/master/packages/app/obojobo-document-engine/src/scripts/common/chunk/text-chunk/text-group-adapter.js) which has some method in it which I assume are being called elsewhere in the document engine to handle content dynamically. Assuming `ObojoboDraft.Chunks.Text` is being used to keep track of this specific obonode, we'll probably want to update our new copy to `ObojoboDraft.Chunks.TextImage`. Not sure what the adapter is about yet, so leave it for now and we can change it later if we have to.
+
+On to `editor.js`. May as well copy that one from the same place. Original:
+```
+// Main entrypoint for editor
+import Common from 'obojobo-document-engine/src/scripts/common'
+import EditorNode from './editor-registration'
+
+// register
+Common.Registry.registerEditorModel(EditorNode)
+```
+This one's pretty much just a shell for whatever is in `./editor-registration.js`, which is [not insignificant](https://github.com/ucfopen/Obojobo/blob/master/packages/obonode/obojobo-chunks-text/editor-registration.js). It's not immediately evident what all in here is going to be useful for us, but we can see that there's really only one thing being returned:
+```
+const Text = {
+	name: TEXT_NODE,
+	menuLabel: 'Text',
+	icon: Icon,
+	isInsertable: true,
+	isContent: true,
+	helpers: Converter,
+	json: {
+		emptyNode
+	},
+	plugins
+}
+
+export default Text
+```
+There are some imports earlier in the file, we'll need the relevant ones of those and create the new files in the correct locations.
+`TEXT_NODE` is just a constant set earlier to 'ObojoboDraft.Chunks.Text', so we can swap that out with the same string we used in our new `viewer.js` above. Not knowing what anything in `plugins` is doing, let's just pretend it doesn't exist. `emptyNode` corresponds to an adjacent .json file describing what I assume is the 'default' JSON structure of the obonode, and `Icon` is an adjacent SVG. `Converter` is yet another [huge file](https://github.com/ucfopen/Obojobo/blob/master/packages/obonode/obojobo-chunks-text/converter.js) with a lot going on in it, so we'll probably have to deal with that next. First, though, this'll probably be our end result for the time being:
+```
+import Converter from './converter'
+import Icon from './icon'
+import emptyNode from './empty-node.json'
+
+const TextImage = {
+	name: 'ObojoboDraft.Chunks.TextImage',
+	menuLabel: 'Wrapped Text + Image',
+	icon: Icon,
+	isInsertable: true,
+	isContent: true,
+	helpers: Converter,
+	json: {
+		emptyNode
+	}
+}
+
+export default TextImage
+```
+So now we need a few files - `converter.js`, `empty-node.json`, and `icon.js`.
+`empty-node.json` is probably the easiest one to start with, since it's just a JSON object. It seems like this is the general format:
+```
+{
+	"type":"ObojoboDraft.Chunks.NodeType",
+	"content":{},
+	"children":[]
+}
+```
+We're going to be cobbling something together that contains both an image and text, so let's try this:
+```
+{
+	"type":"ObojoboDraft.Chunks.TextImage",
+	"content":{},
+	"children":[
+		{
+			"type":"ObojoboDraft.Chunks.Figure",
+			"content": {
+				"size": "small",
+				"alt": null,
+				"url": null,
+				"height": null,
+				"width": null,
+				"captionWidth": "image-width"
+			},
+			"children": [{ "text": "" }]
+		},
+		{
+			"type":"ObojoboDraft.Chunks.Text",
+			"subtype":"ObojoboDraft.Chunks.Text.TextLine",
+			"content":{ "indent":0, "align": "left" },
+			"children":[{ "text": "" }]
+		}
+	]
+}
+```
+`icon.js` is pretty much just a React component containing an SVG to be used as the obonode's icon in the content creator. I ended up stealing the document engine icon for indentation and replacing the triangle with a hollow square:
+```
+import React from 'react'
+
+const Icon = () => (
+	<svg xmlns="http://www.w3.org/2000/svg">
+		<path d="M16.7,8H25v1h-8.3V8z M16.7,13H25v1h-8.3V13z M7,18h18v1H7V18z M7,23h18v1H7V23z"/>
+		<path d="M7,14h7.7V8H7V14z M8.2,9h5.2V13H8.2V9z"/>
+	</svg>
+)
+
+export default Icon
+```
+From what I can see in other obonodes, `converter.js` only really needs to return an object containing two things: a `slateToObo` function to generate an Obojobo node from a Slate node, and a `oboToSlate` funtion to generate a Slate node from an Obojobo node. Since I have no idea what those do and the [converter.js for the Text obonode](https://github.com/ucfopen/Obojobo/blob/master/packages/obonode/obojobo-chunks-text/converter.js) is pretty intimidating, I'll just copy [the one for the Figure obonode](https://github.com/ucfopen/Obojobo/blob/master/packages/obonode/obojobo-chunks-figure/converter.js) instead.
