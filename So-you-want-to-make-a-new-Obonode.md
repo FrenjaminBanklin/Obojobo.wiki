@@ -197,3 +197,22 @@ Well, I'm all out of ideas. The only other thing I can see is that every other o
 Would've been nice if that requirement was documented somewhere.
 It looks like the dot files and `babel.config.js` are exactly the same between all obonodes, so those are easy copy/pastes. `package.json` seems to be mostly common between any two obonodes, with exceptions for individual dependencies. Since I have no idea what/if any dependencies this new obonode is going to have, I'll just copy [the one from the Text obonode](https://github.com/ucfopen/Obojobo/blob/master/packages/obonode/obojobo-chunks-text/package.json) and modify the 'name' key to 'obojobo-chunks-text-image'. Also the 'description' key accordingly. Let's restart `yarn dev` again to see if anything new happens.
 Nope. Fantastic.
+Turns out the secret that whole time was to re-run `yarn install` in the root directory. Because despite the files being where they were supposed to be, the whole absurd monorepo/workspaces setup meant that they actually weren't being recognized until yarn had a chance to 'install' them or something.
+Y'know what would've maybe helped us figure that out almost immediately?
+Documentation.
+So okay. It's actually running our code now. Guess we can get rid of those console.logs we were desperately hoping would reveal our mistakes. And now we can see some errors in the terminal because we didn't end up making a `viewer-component.js` file. But hey, our icon is showing up in the bar to insert new nodes now. So that's progress, I guess.
+`viewer-component.js` appears to be where the React component for the viewer half of an obonode goes. Dunno what all that's going to look like yet, so let's just throw something in there as a placeholder.
+```
+import React from 'react'
+import Viewer from 'obojobo-document-engine/src/scripts/viewer'
+
+const { OboComponent } = Viewer.components
+
+const Text = props => (
+	<OboComponent model={props.model} moduleData={props.moduleData}>
+		<div>This will eventually be an image wrapped in text.</div>
+	</OboComponent>
+)
+
+export default Text
+```
