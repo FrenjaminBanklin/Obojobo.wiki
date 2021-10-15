@@ -314,6 +314,42 @@ Uncaught TypeError: item.plugins.renderNode is not a function
     at VisualEditor.renderElement (visual-editor.js:673)
 ```
 
-Hey, at least we can see things happening now.
+Hey, at least we can see things happening now. So it looks like there HAS to be a `renderNode` function in the `plugins` key registered to the editor. Documentation could've told us that. Looking at other nodes, it seems like `renderNode` literally just returns a React component - odds are the intention here is to have an adjacent `editor-component.js` file, but for now let's just have it return a div or something just to make sure nothing else is going wrong. Also we're going to need to import React.
+
+```
+import React from 'react'
+import Converter from './converter'
+import Icon from './icon'
+import emptyNode from './empty-node.json'
+
+const TextImage = {
+	name: 'ObojoboDraft.Chunks.TextImage',
+	menuLabel: 'Wrapped Text + Image',
+	icon: Icon,
+	isInsertable: true,
+	isContent: true,
+	helpers: Converter,
+	json: {
+		emptyNode
+	},
+	plugins: {
+		renderNode(props) {
+			return <div>
+				Wrapped Text + Image Component
+			</div>
+		}
+	}
+}
+
+export default TextImage
+```
+
+New error:
+
+```
+slate-react.js:1261 Uncaught Error: Cannot resolve a DOM node from Slate node: {"text":""}
+```
+
+This probably has something to do with either the `slateToObo` or `oboToSlate` functions in the adjacent `converter.js` file. Unclear how, exactly.
 
 
