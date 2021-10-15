@@ -216,3 +216,5 @@ const Text = props => (
 
 export default Text
 ```
+No compilation errors and our new icon still shows up. Cool. Clicking it accomplishes nothing but spawns a few console errors. Not cool. But at least it's something.
+
