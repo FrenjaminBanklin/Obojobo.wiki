@@ -245,9 +245,9 @@ It looks like the dot files and `babel.config.js` are exactly the same between a
 
 Nope. Fantastic.
 
-Turns out the secret that whole time was to re-run `yarn install` in the root directory. Because despite the files being where they were supposed to be, the whole absurd monorepo/workspaces setup meant that they actually weren't being recognized until yarn had a chance to 'install' them or something.
+Turns out the secret that whole time was to re-run `yarn install` in the root directory. Because despite the files being where they were supposed to be, the whole absurd monorepo/workspaces setup meant that they actually weren't being recognized until yarn had a chance to 'install' them or something. Like the files were there but they weren't being built by webpack until they were symlinked in the node_modules directory or something? Who knows.
 
-Y'know what would've maybe helped us figure that out almost immediately?
+But y'know what would've maybe helped us figure this whole thing out almost immediately?
 
 Documentation.
 
@@ -437,4 +437,33 @@ Turns out Googling the error message was the secret key. Had to render `this.pro
 ```Slate lets you build rich, intuitive editors... without your codebase getting mired in complexity.```
 
 Absurd.
+
+Okay. So something is rendering now. Against all odds.
+
+So the `empty-node.json` is including a Figure chunk and a Text chunk, except that's probably a bad idea because it's treating them both as their own chunks instead of as children of this new chunk. So maybe that's not what that file is for. Dunno how else to use it though, because there's no documentation. So let's just replace it with something simpler for now:
+
+```
+{
+	"type":"ObojoboDraft.Chunks.TextImage",
+	"content": { },
+	"children": [{ "text": "" }]
+}
+```
+
+Okay then. Nothing shows up, but we're kind of expecting that. Keep getting an annoying console error about trying to perform state updates on unmounted components but we're just gonna ignore that for the time being.
+
+So - now to actually try doing the thing. Since the `empty-node.json` idea didn't work. The hope was that we'd be able to just make a wrapper component and insert a Figure and Text node into it so that they could still have all of their necessary bits and pieces, but outside of them we could maybe orchestrate text wrapping somehow. Seems like that's just not in the cards. Remember:
+```Slate lets you build rich, intuitive editors... without your codebase getting mired in complexity.```
+
+Unless you want to do something like this, in which case you're clearly an idiot if you can't do it quickly and easily.
+
+Okay, so reusing the existing obonode components is probably out. We're going to have to make this from scratch. Probably. Maybe it's possible to do what I wanted to do originally, but I sure don't know how.
+
+Because there's no documentation. Also it's probably a weird use case. But how would I know if it's weird? There's no documentation to tell me what's normal.
+
+Welp, whatever. I guess we're going to need reasonable default placeholders for the image and the text. Not really sure how that's gonna work, so I guess I'll just steal code directly out of the Figure and Text obonodes. Fun.
+
+
+
+
 
