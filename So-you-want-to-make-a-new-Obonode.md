@@ -428,3 +428,13 @@ export default withSlateWrapper(TextImage)
 ```
 
 Look at that, no change whatsoever. This is the definition of insanity.
+
+Maybe because the `children` key in `empty-node.json` isn't empty? Nope. Nothing there, either. No matter what we do, it gets as far as returning a React component from `plugins.renderNode` and then it throws the same error.
+
+Converting the editor component from a functional component to a class-based component accomplishes nothing. Can put a `console.log` in the `render()` and see that it's making it that far, which is... nice, if not even a little bit helpful.
+
+Turns out Googling the error message was the secret key. Had to render `this.props.children` out somewhere. Don't forget:
+```Slate lets you build rich, intuitive editors... without your codebase getting mired in complexity.```
+
+Absurd.
+
