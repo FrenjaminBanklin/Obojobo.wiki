@@ -350,6 +350,81 @@ New error:
 slate-react.js:1261 Uncaught Error: Cannot resolve a DOM node from Slate node: {"text":""}
 ```
 
-This probably has something to do with either the `slateToObo` or `oboToSlate` functions in the adjacent `converter.js` file. Unclear how, exactly.
+This probably has something to do with either the `slateToObo` or `oboToSlate` functions in the adjacent `converter.js` file. Unclear how, exactly... since putting a `console.log` in both of them and trying to create a new TextImage node yields nothing, suggesting that it's not even making it that far. Putting one in `editor-registration.js`'s `plugins.renderNode` function reveals that it at least gets that far, however. So something about trying to render a plain div with some text in it is objectionable to Slate, I guess. But don't forget:
+```Slate lets you build rich, intuitive editors... without your codebase getting mired in complexity.```
 
+So it's definitely not because Slate is needlessly complicated. It's because I'm an idiot.
 
+So let's look at other obonode types that actually work and see if we can figure out what we're still missing. Gonna look at `obojobo-chunks-break` since it's literally just a horizontal line. Thinking back, I probably should have based everything on that. Oh, well.
+
+Looking at the `converter.js` for the Break node, we can see a line in `oboToSlate` that we don't have - ```slateNode.children = [{ text: '' }]```
+
+So adding that to the same file for our new node and trying again does... nothing. Okay. So. Looking instead at `editor-registration.js` for the Break node, it clearly uses an adjacent `editor-component.js` file instead of just inlining the React component being returned. Fine, whatever. May as well follow convention and create a separate file.
+
+So our new `editor-component.js` file:
+
+```
+import React from 'react'
+import withSlateWrapper from 'obojobo-document-engine/src/scripts/oboeditor/components/node/with-slate-wrapper'
+
+const TextImage = props => (
+	<div>
+		Wrapped Text + Image Component
+	</div>
+)
+
+export default withSlateWrapper(TextImage)
+```
+
+Seems like the `withSlateWrapper` bit is critically important.
+
+And of course it changes `editor-registration.js`:
+
+```
+import React from 'react'
+
+import Converter from './converter'
+import Icon from './icon'
+import emptyNode from './empty-node.json'
+
+import EditorComponent from './editor-component'
+
+const TextImage = {
+	name: 'ObojoboDraft.Chunks.TextImage',
+	menuLabel: 'Wrapped Text + Image',
+	icon: Icon,
+	isInsertable: true,
+	isContent: true,
+	helpers: Converter,
+	json: {
+		emptyNode
+	},
+	plugins: {
+		renderNode(props) {
+			return <EditorComponent {...props} {...props.attributes} />
+		}
+	}
+}
+
+export default TextImage
+```
+
+Hey look at that, it didn't change anything. Great. So the Break component is also importing [this file](https://github.com/ucfopen/Obojobo/blob/master/packages/app/obojobo-document-engine/src/scripts/oboeditor/components/node/editor-component.js) here and returning a `Node` component with what I assume is the actual stuff we want inside it. Looks like every other obonode does the same thing, so this is probably important. May as well. New `editor-component.js`:
+
+```
+import React from 'react'
+import Node from 'obojobo-document-engine/src/scripts/oboeditor/components/node/editor-component'
+import withSlateWrapper from 'obojobo-document-engine/src/scripts/oboeditor/components/node/with-slate-wrapper'
+
+const TextImage = props => (
+	<Node {...props}>
+		<div>
+			Wrapped Text + Image Component
+		</div>
+	</Node>
+)
+
+export default withSlateWrapper(TextImage)
+```
+
+Look at that, no change whatsoever. This is the definition of insanity.
