@@ -467,3 +467,4 @@ Welp, whatever. I guess we're going to need reasonable default placeholders for 
 
 
 
+Y'know what, screw this I'm gonna just mangle the Figure chunk until it can work with wrapped text without breaking anything else.
