@@ -22,9 +22,9 @@ https://www.youtube.com/watch?v=7VvkXA6xpqI
 STEP ONE:
 Create a new folder under `packages/obonode`.
 
-I'm working on https://github.com/ucfopen/Obojobo/issues/1882. I had considered maybe modifying the 'obojobo-chunks-text' node - but adding logic to insert an image and then handle wrapping the text around that image and then also still support all of the other transformational options of a text node without breaking any of the existing functionality seems pretty daunting considering I have no idea how obonodes work. I then considered modifying the 'obojobo-chunks-figure' node - but adding logic to change the position of the figure and also optionally have text that wraps around said image without also breaking how captions are handled seems pretty daunting considering I have no idea how obonodes work.
+I'm working on https://github.com/ucfopen/Obojobo/issues/1220. I had considered maybe modifying the 'obojobo-chunks-text' node - but there's honestly so much going on in there already that I'm hesitant to even touch it. That, and the issue suggests just having a separate chunk for the purpose with its own array of configurables, which probably makes more sense in the long run anyway.
 
-So I'm going to try to create a whole new 'obojobo-chunks-text-image' node that will serve as a sort of wrapper for the two. This way (assuming I can pull it off) the text chunk and the image chunk will remain unchanged and still have their own functionality (barring any modifications I have to make in order to support their usage in the new chunk), and all the fun new complications can be contained in a separate chunk to (hopefully) prevent breaking anything that already exists.
+So I'm going to try to create a whole new 'obojobo-chunks-callout' node.
 
 STEP TWO:
 Like the single existing wiki page says, the `index.js` file of an obonode is kind of the first stop that Obojobo makes on its journey of discovery. So let's figure out what goes in there.
@@ -33,7 +33,7 @@ Again, there is no documentation - so we're kind of stuck looking at the existin
 
 I assume even this file has a lot of potential for nuance that I'm going to miss because there's no documentation, so let's just hope for the best.
 
-So we create that file. Now we have a `packages/obonode/obojobo-chunks-text-image/index.js`. What goes in there?
+So we create that file. Now we have a `packages/obonode/obojobo-chunks-callout/index.js`. What goes in there?
 Since there's no documentation, we'll just have to check the index.js file of an existing chunk and see if we can figure out what's going on. Since this is kind of like the existing text chunk, let's look at `packages/obonode/obojobo-chunks-text/index.js`.
 
 ```
@@ -57,7 +57,7 @@ It's an `index.js` file so I guess it'll just be loaded by default for whatever'
 
 Comparing the code above to the `index.js` file in just about any other obonode, `obonode/obojobo-chunks-materia` for example, quickly reveals that there are way more things that could be in there besides just `clientScripts`. No documentation to tell us why though, so we'll just ignore all that for now.
 
-So we're assuming that some combination of that util function and webpack will be grabbing this file and using `clientScripts` to intelligently generate a list of files to build with it. Fair enough.
+So we're assuming that some combination of that util function and webpack will be grabbing this file and using `clientScripts` to intelligently generate a list of files to build with it. Could be wrong, but it's not like there's a set of instructions to say so.
 
 STEP THREE:
 
@@ -75,7 +75,7 @@ Common.Registry.registerModel('ObojoboDraft.Chunks.Text', {
 })
 ```
 
-Okay, so it looks like this is adding some information to a registry of some kind. The actual thing doing that is in [packages/app/obojobo-document-engine/src/scripts/common/registry.js](https://github.com/ucfopen/Obojobo/blob/master/packages/app/obojobo-document-engine/src/scripts/common/registry.js#L78). It seems like this is combining the object provided with a set of reasonable defaults and then adding the resulting object to a (I assume) globally available map with the key of `ObojoboDraft.Chunks.Text`. This particular one also appears to be using some kind of [standard adapter](https://github.com/ucfopen/Obojobo/blob/master/packages/app/obojobo-document-engine/src/scripts/common/chunk/text-chunk/text-group-adapter.js) which has some method in it which I assume are being called elsewhere in the document engine to handle content dynamically. Assuming `ObojoboDraft.Chunks.Text` is being used to keep track of this specific obonode, we'll probably want to update our new copy to `ObojoboDraft.Chunks.TextImage`. Not sure what the adapter is about yet, so leave it for now and we can change it later if we have to.
+Okay, so it looks like this is adding some information to a registry of some kind. The actual thing doing that is in [packages/app/obojobo-document-engine/src/scripts/common/registry.js](https://github.com/ucfopen/Obojobo/blob/master/packages/app/obojobo-document-engine/src/scripts/common/registry.js#L78). It seems like this is combining the object provided with a set of reasonable defaults and then adding the resulting object to a (I assume) globally available map with the key of `ObojoboDraft.Chunks.Text`. This particular one also appears to be using some kind of [standard adapter](https://github.com/ucfopen/Obojobo/blob/master/packages/app/obojobo-document-engine/src/scripts/common/chunk/text-chunk/text-group-adapter.js) which has some method in it which I assume are being called elsewhere in the document engine to handle content dynamically. Assuming `ObojoboDraft.Chunks.Text` is being used to keep track of this specific obonode, we'll probably want to update our new copy to `ObojoboDraft.Chunks.Callout`. Not sure what the adapter is about yet, so leave it for now and we can change it later if we have to.
 
 On to `editor.js`. May as well copy that one from the same place. Original:
 
@@ -115,9 +115,9 @@ import Converter from './converter'
 import Icon from './icon'
 import emptyNode from './empty-node.json'
 
-const TextImage = {
-	name: 'ObojoboDraft.Chunks.TextImage',
-	menuLabel: 'Wrapped Text + Image',
+const Callout = {
+	name: 'ObojoboDraft.Chunks.Callout',
+	menuLabel: 'Callout',
 	icon: Icon,
 	isInsertable: true,
 	isContent: true,
@@ -127,7 +127,7 @@ const TextImage = {
 	}
 }
 
-export default TextImage
+export default Callout
 ```
 
 So now we need a few files - `converter.js`, `empty-node.json`, and `icon.js`.
@@ -141,51 +141,45 @@ So now we need a few files - `converter.js`, `empty-node.json`, and `icon.js`.
 }
 ```
 
-We're going to be cobbling something together that contains both an image and text, so let's try this:
+We're going to be cobbling something together that only really contains text, so let's try this:
 
 ```
 {
-	"type":"ObojoboDraft.Chunks.TextImage",
+	"type":"ObojoboDraft.Chunks.Callout",
 	"content":{},
-	"children":[
-		{
-			"type":"ObojoboDraft.Chunks.Figure",
-			"content": {
-				"size": "small",
-				"alt": null,
-				"url": null,
-				"height": null,
-				"width": null,
-				"captionWidth": "image-width"
-			},
-			"children": [{ "text": "" }]
-		},
-		{
-			"type":"ObojoboDraft.Chunks.Text",
-			"subtype":"ObojoboDraft.Chunks.Text.TextLine",
-			"content":{ "indent":0, "align": "left" },
-			"children":[{ "text": "" }]
-		}
-	]
+	"children":[{ "text": "" }]
 }
 ```
 
-`icon.js` is pretty much just a React component containing an SVG to be used as the obonode's icon in the content creator. I ended up stealing the document engine icon for indentation and replacing the triangle with a hollow square:
+Something probably needs to go in `content`, but we can probably deal with that later.
+
+`icon.js` is pretty much just a React component containing an SVG to be used as the obonode's icon in the content creator. For now I went with a hollow box with some lines in it and an arrow on one side:
 
 ```
 import React from 'react'
 
-const Icon = () => (
-	<svg xmlns="http://www.w3.org/2000/svg">
-		<path d="M16.7,8H25v1h-8.3V8z M16.7,13H25v1h-8.3V13z M7,18h18v1H7V18z M7,23h18v1H7V23z"/>
-		<path d="M7,14h7.7V8H7V14z M8.2,9h5.2V13H8.2V9z"/>
-	</svg>
-)
+const Icon = () => {
+	return (
+		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+			<g>
+				<polyline points="8.3,11.5 14.9,11.5 14.9,10.3 8.3,10.3"/>
+				<polyline points="8.3,18.2 25.9,18.2 25.9,17 8.3,17"/>
+				<g>
+					<polygon points="2.9,8.6 6.9,10.9 2.9,13.2"/>
+				</g>
+				<g>
+					<polygon points="5.9,7.3 5.9,8.6 7.1,9.3 7.1,8.5 27.1,8.5 27.1,20 7.1,20 7.1,12.5 5.9,13.2 5.9,21.2 28.3,21.2 28.3,7.3"/>
+				</g>
+				<polyline points="8.3,14.9 25.9,14.9 25.9,13.7 8.3,13.7"/>
+			</g>
+		</svg>
+	)
+}
 
 export default Icon
 ```
 
-From what I can see in other obonodes, `converter.js` only really needs to return an object containing two things: a `slateToObo` function to generate an Obojobo node from a Slate node, and a `oboToSlate` funtion to generate a Slate node from an Obojobo node. Since I have no idea what those do and the [converter.js for the Text obonode](https://github.com/ucfopen/Obojobo/blob/master/packages/obonode/obojobo-chunks-text/converter.js) is pretty intimidating, I'll just copy [the one for the Figure obonode](https://github.com/ucfopen/Obojobo/blob/master/packages/obonode/obojobo-chunks-figure/converter.js) instead.
+From what I can see in other obonodes, `converter.js` only really needs to return an object containing two things: a `slateToObo` function to generate an Obojobo node from a Slate node, and a `oboToSlate` funtion to generate a Slate node from an Obojobo node. Since I have no idea what those do and the [converter.js for the Text obonode](https://github.com/ucfopen/Obojobo/blob/master/packages/obonode/obojobo-chunks-text/converter.js) is pretty intimidating, I'll just copy [the one for the Break obonode](https://github.com/ucfopen/Obojobo/blob/master/packages/obonode/obojobo-chunks-break/converter.js) instead, then change all references from 'Break' to 'Callout'. Probably going to have to go back and add/remove stuff from it later, anyway.
 
 Will it work? Who knows!
 
@@ -196,11 +190,11 @@ So it doesn't show up as an option for a new node in the editor yet, because we 
 Okay. So now we do a search for `insertableItems`. It looks like the relevant code for the registry is [all in one place](https://github.com/ucfopen/Obojobo/blob/master/packages/app/obojobo-document-engine/src/scripts/common/registry.js), at least. We can see a `insertableItems` getter here which is running a `forEach` on some `insertMenu` variable, which itself is imported from [this file](https://github.com/ucfopen/Obojobo/blob/master/packages/app/obojobo-document-engine/config/insert_menu.json).
 So ultimately the thing that determines which things appear in the editor as usable node types is a single JSON array in its own file. Sure would've been nice if that was documented somewhere so I didn't have to spend five minutes looking for it.
 
-Anyway. Add `ObojoboDraft.Chunks.TextImage` somewhere in here and see what happens.
+Anyway. Add `ObojoboDraft.Chunks.Callout` somewhere in here - probably between "ObojoboDraft.Chunks.Heading" and "ObojoboDraft.Chunks.List" - and see what happens.
 
 Nothing. Why? Dunno! No documentation!
 
-Okay, back to the registry code. Looks like there's a call to `items.get`, and if the result of that is falsy it doesn't insert anything into the list of options. So our thing is probably not tripping it. Throw a `console.log` in there and sure enough, `item` for a `className` of 'ObojoboDraft.Chunks.TextImage' is undefined. So what do we do? We've kind of already seen the `registerModel` method nearby, that's probably failing to do something important for our new obonode. Probably because we didn't set something up properly. Because we didn't know what to do. Because there's NO. DOCUMENTATION.
+Okay, back to the registry code. Looks like there's a call to `items.get`, and if the result of that is falsy it doesn't insert anything into the list of options. So our thing is probably not tripping it. Throw a `console.log` in there and sure enough, `item` for a `className` of 'ObojoboDraft.Chunks.Callout' is undefined. So what do we do? We've kind of already seen the `registerModel` method nearby, that's probably failing to do something important for our new obonode. Probably because we didn't set something up properly. Because we didn't know what to do. Because there's NO. DOCUMENTATION.
 
 Dropping some `console.log`s in the `registerModel` method suggests that we're not even getting that far with our new obonode. AWESOME. OFF 
 TO A GREAT START.
@@ -214,7 +208,7 @@ So there must be another list somewhere that we have to add to before our new ob
 Dunno! No documentation!
 
 So let's just do a file search for, I dunno, a directory or something I guess? Let's try 'obojobo-chunks-materia', see what we get.
-Looks like a 'workspaces' key in the top-level package.json contains a list of all the obonode directories individually. I assume this is being parsed somewhere in order to tell Webpack what to build. Because Obojobo is a single repo made up of a few dozen smaller repos for... reasons? In case some maniac somewhere wants to use one specific package from Obojobo but not the whole thing? I honestly don't understand the rationale, but whatever. Let's add 'packages/obonode/obojobo-chunks-text-image' to that list and see what changes.
+Looks like a 'workspaces' key in the top-level package.json contains a list of all the obonode directories individually. I assume this is being parsed somewhere in order to tell Webpack what to build. Because Obojobo is a single repo made up of a few dozen smaller repos for... reasons? In case some maniac somewhere wants to use one specific package from Obojobo but not the whole thing? I honestly don't understand the rationale, but whatever. Let's add 'packages/obonode/obojobo-chunks-callout' to that list and see what changes.
 
 Nothing.
 
@@ -229,7 +223,8 @@ Why? Dunno! No documentation!
 Clearly we're still missing something, so let's do another global text search for 'ObojoboDraft.Chunks.Materia' and see where else it's being used, maybe we'll stumble over the solution.
 
 So I can see [another file](https://github.com/ucfopen/Obojobo/blob/master/packages/app/obojobo-document-json-parser/src/node-parser.js) that looks like it's meant to aggregate valid/usable obonodes. It looks like each item in `parserMap` refers to a separate file intended to accomplish... something. I guess translating JSON back into React? I dunno. No comments, no documentation.
-So since we have no idea what we're doing here, just make a new file, `packages/app/obojobo-document-json-parser/src/parsers/text-image-node-parser.js` and copy the code from [the one written for the Materia obonode](https://github.com/ucfopen/Obojobo/blob/master/packages/app/obojobo-document-json-parser/src/parsers/materia-node-parser.js) and swap out 'Materia' with 'TextImage' and hope for the best. Then add a corresponding line in the `node-parser.js` file we were looking at a second ago.
+
+So since we have no idea what we're doing here, just make a new file, `packages/app/obojobo-document-json-parser/src/parsers/callout-node-parser.js` and copy the code from [the one written for the Materia obonode](https://github.com/ucfopen/Obojobo/blob/master/packages/app/obojobo-document-json-parser/src/parsers/materia-node-parser.js) and swap out 'Materia' with 'Callout' and hope for the best. Then add a corresponding line in the `node-parser.js` file we were looking at a second ago.
 
 Doesn't look like it did anything. Restart `yarn dev` I guess, whatever.
 
@@ -239,15 +234,15 @@ Looks like there's a line in [this file](https://github.com/ucfopen/Obojobo/blob
 NOPE.
 
 Well, I'm all out of ideas. The only other thing I can see is that every other obonode has a ton of other files - `package.json`, `babel.config.js`, various `.ignore` files, some other configs... which don't seem like they should be important just to, y'know, make an obonode work in Obojobo... but since Obojobo is apparently set up so that any single piece of it could work on its own in some hypothetical foreign app while also working in the app that they were designed to work in, all of that seemingly extra crap is probably mandatory.
-Would've been nice if that requirement was documented somewhere.
+Would've been nice if those requirements were documented somewhere.
 
-It looks like the dot files and `babel.config.js` are exactly the same between all obonodes, so those are easy copy/pastes. `package.json` seems to be mostly common between any two obonodes, with exceptions for individual dependencies. Since I have no idea what/if any dependencies this new obonode is going to have, I'll just copy [the one from the Text obonode](https://github.com/ucfopen/Obojobo/blob/master/packages/obonode/obojobo-chunks-text/package.json) and modify the 'name' key to 'obojobo-chunks-text-image'. Also the 'description' key accordingly. Let's restart `yarn dev` again to see if anything new happens.
+It looks like the dot files and `babel.config.js` are exactly the same between all obonodes, so those are easy copy/pastes. `package.json` seems to be mostly common between any two obonodes, with exceptions for individual dependencies. Since I have no idea what/if any dependencies this new obonode is going to have, I'll just copy [the one from the Text obonode](https://github.com/ucfopen/Obojobo/blob/master/packages/obonode/obojobo-chunks-text/package.json) and modify the 'name' key to 'obojobo-chunks-callout'. Also the 'description' key accordingly. Let's restart `yarn dev` again to see if anything new happens.
 
 Nope. Fantastic.
 
 Turns out the secret that whole time was to re-run `yarn install` in the root directory. Because despite the files being where they were supposed to be, the whole absurd monorepo/workspaces setup meant that they actually weren't being recognized until yarn had a chance to 'install' them or something. Like the files were there but they weren't being built by webpack until they were symlinked in the node_modules directory or something? Who knows.
 
-But y'know what would've maybe helped us figure this whole thing out almost immediately?
+But y'know what would've maybe helped us figure this whole thing out almost immediately instead of after a week of trial and error?
 
 Documentation.
 
@@ -260,13 +255,13 @@ import Viewer from 'obojobo-document-engine/src/scripts/viewer'
 
 const { OboComponent } = Viewer.components
 
-const Text = props => (
+const Callout = props => (
 	<OboComponent model={props.model} moduleData={props.moduleData}>
-		<div>This will eventually be an image wrapped in text.</div>
+		<div>This will eventually be customizable callout chunk.</div>
 	</OboComponent>
 )
 
-export default Text
+export default Callout
 ```
 
 No compilation errors and our new icon still shows up. Cool. Clicking it accomplishes nothing but spawns a few console errors. Not cool. But at least it's something.
@@ -291,9 +286,9 @@ import Converter from './converter'
 import Icon from './icon'
 import emptyNode from './empty-node.json'
 
-const TextImage = {
-	name: 'ObojoboDraft.Chunks.TextImage',
-	menuLabel: 'Wrapped Text + Image',
+const Callout = {
+	name: 'ObojoboDraft.Chunks.Callout',
+	menuLabel: 'Callout',
 	icon: Icon,
 	isInsertable: true,
 	isContent: true,
@@ -304,7 +299,7 @@ const TextImage = {
 	plugins: {}
 }
 
-export default TextImage
+export default Callout
 ```
 
 Changes the error when we click on the icon in the editor to:
@@ -322,9 +317,9 @@ import Converter from './converter'
 import Icon from './icon'
 import emptyNode from './empty-node.json'
 
-const TextImage = {
-	name: 'ObojoboDraft.Chunks.TextImage',
-	menuLabel: 'Wrapped Text + Image',
+const Callout = {
+	name: 'ObojoboDraft.Chunks.Callout',
+	menuLabel: 'Callout',
 	icon: Icon,
 	isInsertable: true,
 	isContent: true,
@@ -335,13 +330,13 @@ const TextImage = {
 	plugins: {
 		renderNode(props) {
 			return <div>
-				Wrapped Text + Image Component
+				Callout Component
 			</div>
 		}
 	}
 }
 
-export default TextImage
+export default Callout
 ```
 
 New error:
@@ -367,13 +362,13 @@ So our new `editor-component.js` file:
 import React from 'react'
 import withSlateWrapper from 'obojobo-document-engine/src/scripts/oboeditor/components/node/with-slate-wrapper'
 
-const TextImage = props => (
+const Callout = props => (
 	<div>
-		Wrapped Text + Image Component
+		Callout Component
 	</div>
 )
 
-export default withSlateWrapper(TextImage)
+export default withSlateWrapper(Callout)
 ```
 
 Seems like the `withSlateWrapper` bit is critically important.
@@ -389,9 +384,9 @@ import emptyNode from './empty-node.json'
 
 import EditorComponent from './editor-component'
 
-const TextImage = {
-	name: 'ObojoboDraft.Chunks.TextImage',
-	menuLabel: 'Wrapped Text + Image',
+const Callout = {
+	name: 'ObojoboDraft.Chunks.Callout',
+	menuLabel: 'Callout',
 	icon: Icon,
 	isInsertable: true,
 	isContent: true,
@@ -401,12 +396,12 @@ const TextImage = {
 	},
 	plugins: {
 		renderNode(props) {
-			return <EditorComponent {...props} {...props.attributes} />
+			return <EditorComponent {...props} {...props.attributes}/>
 		}
 	}
 }
 
-export default TextImage
+export default Callout
 ```
 
 Hey look at that, it didn't change anything. Great. So the Break component is also importing [this file](https://github.com/ucfopen/Obojobo/blob/master/packages/app/obojobo-document-engine/src/scripts/oboeditor/components/node/editor-component.js) here and returning a `Node` component with what I assume is the actual stuff we want inside it. Looks like every other obonode does the same thing, so this is probably important. May as well. New `editor-component.js`:
@@ -416,15 +411,15 @@ import React from 'react'
 import Node from 'obojobo-document-engine/src/scripts/oboeditor/components/node/editor-component'
 import withSlateWrapper from 'obojobo-document-engine/src/scripts/oboeditor/components/node/with-slate-wrapper'
 
-const TextImage = props => (
+const Callout = props => (
 	<Node {...props}>
 		<div>
-			Wrapped Text + Image Component
+			Callout Component
 		</div>
 	</Node>
 )
 
-export default withSlateWrapper(TextImage)
+export default withSlateWrapper(Callout)
 ```
 
 Look at that, no change whatsoever. This is the definition of insanity.
@@ -438,33 +433,26 @@ Turns out Googling the error message was the secret key. Had to render `this.pro
 
 Absurd.
 
-Okay. So something is rendering now. Against all odds.
-
-So the `empty-node.json` is including a Figure chunk and a Text chunk, except that's probably a bad idea because it's treating them both as their own chunks instead of as children of this new chunk. So maybe that's not what that file is for. Dunno how else to use it though, because there's no documentation. So let's just replace it with something simpler for now:
+So let's change `editor-component.js` again:
 
 ```
-{
-	"type":"ObojoboDraft.Chunks.TextImage",
-	"content": { },
-	"children": [{ "text": "" }]
-}
+import React from 'react'
+import withSlateWrapper from 'obojobo-document-engine/src/scripts/oboeditor/components/node/with-slate-wrapper'
+
+const Callout = props => (
+	<div>
+		Callout Component
+        {props.children}
+	</div>
+)
+
+export default withSlateWrapper(Callout)
 ```
 
-Okay then. Nothing shows up, but we're kind of expecting that. Keep getting an annoying console error about trying to perform state updates on unmounted components but we're just gonna ignore that for the time being.
+Okay. So something is rendering now. Against all odds. Keep getting an annoying console error about trying to perform state updates on unmounted components but we're just gonna ignore that for the time being because we have no idea what's causing it.
 
-So - now to actually try doing the thing. Since the `empty-node.json` idea didn't work. The hope was that we'd be able to just make a wrapper component and insert a Figure and Text node into it so that they could still have all of their necessary bits and pieces, but outside of them we could maybe orchestrate text wrapping somehow. Seems like that's just not in the cards. Remember:
-```Slate lets you build rich, intuitive editors... without your codebase getting mired in complexity.```
+Now after all that, it may actually be time to start working on the actual thing itself.
 
-Unless you want to do something like this, in which case you're clearly an idiot if you can't do it quickly and easily.
+STEP FIVE:
 
-Okay, so reusing the existing obonode components is probably out. We're going to have to make this from scratch. Probably. Maybe it's possible to do what I wanted to do originally, but I sure don't know how.
-
-Because there's no documentation. Also it's probably a weird use case. But how would I know if it's weird? There's no documentation to tell me what's normal.
-
-Welp, whatever. I guess we're going to need reasonable default placeholders for the image and the text. Not really sure how that's gonna work, so I guess I'll just steal code directly out of the Figure and Text obonodes. Fun.
-
-
-
-
-
-Y'know what, screw this I'm gonna just mangle the Figure chunk until it can work with wrapped text without breaking anything else.
+Who knows!
