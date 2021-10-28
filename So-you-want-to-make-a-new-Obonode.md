@@ -437,13 +437,16 @@ So let's change `editor-component.js` again:
 
 ```
 import React from 'react'
+import Node from 'obojobo-document-engine/src/scripts/oboeditor/components/node/editor-component'
 import withSlateWrapper from 'obojobo-document-engine/src/scripts/oboeditor/components/node/with-slate-wrapper'
 
 const Callout = props => (
-	<div>
-		Callout Component
-        {props.children}
-	</div>
+	<Node {...props}>
+		<div className="obojobo-draft--chunks--callout editor">
+			Callout Component
+			{props.children}
+		</div>
+	</Node>
 )
 
 export default withSlateWrapper(Callout)
