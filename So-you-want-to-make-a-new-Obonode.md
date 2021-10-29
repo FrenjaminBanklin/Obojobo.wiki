@@ -541,7 +541,9 @@ Wait a minute, the error happens for Break obonodes, too. Okay, well, never mind
 
 So the next problem to solve is that changes to the text inside the Callout node aren't being saved.
 
+...
 
+Y'know what, screw this.
 
-
+Just copy 100% of `obojobo-chunks-text` and change/remove stuff until it does what we want. I'm sick of wasting my time trying to figure out how to make this garbage fire work from scratch without any documentation.
 
