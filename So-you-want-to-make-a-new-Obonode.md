@@ -452,10 +452,96 @@ const Callout = props => (
 export default withSlateWrapper(Callout)
 ```
 
-Okay. So something is rendering now. Against all odds. Keep getting an annoying console error about trying to perform state updates on unmounted components but we're just gonna ignore that for the time being because we have no idea what's causing it.
+Okay. So something is rendering now. Against all odds. Keep getting an annoying console error about trying to perform state updates on unmounted components... and only ever the first time a new callout node is inserted. We're just gonna ignore that for the time being because we have no idea what's causing it. Also it's not editable, so it's pretty much just a static placeholder. But at least it's on the page.
 
-Now after all that, it may actually be time to start working on the actual thing itself.
+Well, at least it's showing up on the page. Now we have to actually make it work.
 
 STEP FIVE:
 
-Who knows!
+I experimented with a lot of different things - converting the editor component from a functional component to a class, adding a bunch of functions that other obonode editors have, etc. Turns out the solution to the 'not editable' problem was just moving `props.children` into its own element, separate from the text 'Callout Component'. Probably something to do with being adjacent to plain text that interfered with it being editable. Also I went ahead and started styling the component. That doesn't really matter too much for functionality, but it does require us to actually import the sass file.
+
+So what we get:
+```
+import './editor-component.scss'
+
+import React from 'react'
+import Node from 'obojobo-document-engine/src/scripts/oboeditor/components/node/editor-component'
+import withSlateWrapper from 'obojobo-document-engine/src/scripts/oboeditor/components/node/with-slate-wrapper'
+
+const Callout = props => {
+	return (
+		<Node {...props}>
+			<div className="obojobo-draft--chunks--callout editor">
+				<div>Callout Component</div>
+				{props.children}
+			</div>
+		</Node>
+	)
+}
+
+export default withSlateWrapper(Callout)
+```
+
+So now it's editable. Still throws a console error when we create a new one, though. And if we try to click into the 'Callout Component' text. Also it doesn't save.
+
+So close, and yet, so far.
+
+So I guess first let's try and figure out the console errors, because I hate seeing them. The error we get when clicking into the 'Callout Component text is easy enough to solve by adding `contentEditable={false}` and `style={{ userSelect: 'none' }}` to the div that the text is in. Still need to figure out why we get one when adding a new callout to the document. One thing that's clearly missing from our `editor-registration.js` is a `decorate` key in the plugins. Looks like it's for assigning placeholder text to inputs or something, I dunno. Throw one in, see what happens.
+
+```
+import { Editor, Node, Element } from 'slate'
+
+import React from 'react'
+
+import Converter from './converter'
+import Icon from './icon'
+import emptyNode from './empty-node.json'
+
+import EditorComponent from './editor-component'
+
+const Callout = {
+	name: 'ObojoboDraft.Chunks.Callout',
+	menuLabel: 'Callout',
+	icon: Icon,
+	isInsertable: true,
+	isContent: true,
+	helpers: Converter,
+	json: {
+		emptyNode
+	},
+	plugins: {
+		decorate([node, path], editor) {
+			// Define a placeholder decoration
+			if (Element.isElement(node) && Node.string(node) === '') {
+				const point = Editor.start(editor, path)
+
+				return [
+					{
+						placeholder: 'Type your text here',
+						anchor: point,
+						focus: point
+					}
+				]
+			}
+
+			return []
+		},
+		renderNode(props) {
+			return <EditorComponent {...props} {...props.attributes}/>
+		}
+	}
+}
+
+export default Callout
+```
+
+Still the first-insert console error, still doesn't save, but at least there's placeholder text now. Better than nothing. I guess.
+
+Wait a minute, the error happens for Break obonodes, too. Okay, well, never mind. Gonna just ignore that one for now as well, since apparently that's allowed.
+
+So the next problem to solve is that changes to the text inside the Callout node aren't being saved.
+
+
+
+
+
